@@ -59,9 +59,9 @@
                                 <span class="badge badge-inactivo">Inactivo</span>
                             }
                         </td>
-                        <td>
-                            <a href="@($"/usuarios/editar/{u.Id}")" class="btn btn-sm btn-outline-secondary">Editar</a>
-                            <a href="@($"/usuarios/eliminar/{u.Id}")" class="btn btn-sm btn-outline-danger">Eliminar</a>
+                        <td class="nowrap">
+                            <a href="@($"/usuarios/editar/{u.Id}")" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Editar" data-tooltip="Editar"><Icono Nombre="editar" /></a>
+                            <a href="@($"/usuarios/eliminar/{u.Id}")" class="btn btn-sm btn-outline-danger btn-icono" aria-label="Eliminar" data-tooltip="Eliminar"><Icono Nombre="eliminar" /></a>
                         </td>
                     </tr>
                 }

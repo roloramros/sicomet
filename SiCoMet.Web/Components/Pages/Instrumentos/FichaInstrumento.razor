@@ -108,7 +108,7 @@
                                 }
                                 @if (c.CertificadoArchivoRuta is not null)
                                 {
-                                    <a class="btn btn-sm btn-outline-secondary" href="@($"/certificados/{c.Id}")" target="_blank" rel="noopener" data-enhance-nav="false" title="@c.CertificadoArchivoNombre">Ver PDF</a>
+                                    <a class="btn btn-sm btn-outline-secondary btn-icono" href="@($"/certificados/{c.Id}")" target="_blank" rel="noopener" data-enhance-nav="false" aria-label="Ver certificado" data-tooltip="Ver certificado"><Icono Nombre="pdf" /></a>
                                 }
                                 @if (string.IsNullOrWhiteSpace(c.CertificadoNumero) && c.CertificadoArchivoRuta is null)
                                 {
@@ -116,8 +116,9 @@
                                 }
                                 @if (c.FechaCalibracion is not null)
                                 {
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => certificadoEditando = c">
-                                        @(c.CertificadoArchivoRuta is null ? "Adjuntar PDF" : "Reemplazar")
+                                    var accionPdf = c.CertificadoArchivoRuta is null ? "Adjuntar certificado" : "Reemplazar certificado";
+                                    <button type="button" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="@accionPdf" data-tooltip="@accionPdf" @onclick="() => certificadoEditando = c">
+                                        <Icono Nombre="@(c.CertificadoArchivoRuta is null ? "adjuntar" : "reemplazar")" />
                                     </button>
                                 }
                             </td>

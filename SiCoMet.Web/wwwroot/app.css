@@ -710,3 +710,94 @@ a.enlace-ficha:hover {
 .plan-vacio {
     margin: 0 0.9rem 0.9rem;
 }
+
+/* ===== Botones de acción con icono y tooltip (columnas de acciones de las tablas) =====
+   El texto de la acción va en aria-label (lectores de pantalla) y en data-tooltip (se muestra
+   al pasar el mouse o al llegar con el teclado). Tooltip solo con CSS: funciona igual en
+   páginas interactivas y estáticas. */
+:root {
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.btn-icono {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    vertical-align: middle;
+    transition: transform 160ms var(--ease-out), background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-icono + .btn-icono {
+    margin-left: 0.25rem;
+}
+
+.btn-icono:active {
+    transform: scale(0.95);
+}
+
+.btn-icono .icono {
+    display: block;
+    flex: 0 0 auto;
+}
+
+.btn-icono[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    z-index: 30;
+    padding: 0.3rem 0.55rem;
+    border-radius: 4px;
+    background: var(--color-gris-85);
+    color: var(--color-blanco);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(-50%) translateY(2px) scale(0.97);
+    transform-origin: bottom center;
+    /* Al salir se oculta al instante */
+    transition: opacity 0ms, transform 0ms;
+}
+
+/* El último botón de la celda alinea el tooltip a la derecha para no salirse de la pantalla */
+.btn-icono[data-tooltip]:last-child::after {
+    left: auto;
+    right: 0;
+    transform: translateY(2px) scale(0.97);
+    transform-origin: bottom right;
+}
+
+/* Al entrar: pequeña espera para no mostrarse al pasar el mouse por encima sin intención */
+.btn-icono[data-tooltip]:hover::after,
+.btn-icono[data-tooltip]:focus-visible::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+    transition: opacity 125ms var(--ease-out) 350ms, transform 125ms var(--ease-out) 350ms;
+}
+
+.btn-icono[data-tooltip]:last-child:hover::after,
+.btn-icono[data-tooltip]:last-child:focus-visible::after {
+    transform: translateY(0) scale(1);
+}
+
+/* Con el teclado se muestra sin espera */
+.btn-icono[data-tooltip]:focus-visible::after {
+    transition-delay: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .btn-icono,
+    .btn-icono[data-tooltip]::after {
+        transform: none !important;
+    }
+    .btn-icono[data-tooltip]:not(:last-child)::after {
+        transform: translateX(-50%) !important;
+    }
+}

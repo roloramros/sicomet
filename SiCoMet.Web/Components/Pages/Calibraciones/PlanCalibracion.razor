@@ -166,11 +166,11 @@
                                                 {
                                                     if (i.EnTaller)
                                                     {
-                                                        <button type="button" class="btn btn-sm btn-primary" @onclick="() => AbrirResultado(i)">Registrar resultado</button>
+                                                        <button type="button" class="btn btn-sm btn-primary btn-icono" aria-label="Registrar resultado" data-tooltip="Registrar resultado" @onclick="() => AbrirResultado(i)"><Icono Nombre="resultado" /></button>
                                                     }
                                                     else
                                                     {
-                                                        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => AbrirEnvio(i)">Enviar a calibración</button>
+                                                        <button type="button" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Enviar a calibración" data-tooltip="Enviar a calibración" @onclick="() => AbrirEnvio(i)"><Icono Nombre="enviar" /></button>
                                                     }
                                                 }
                                             </td>

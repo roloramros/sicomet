@@ -139,15 +139,15 @@
                             <td class="nowrap">
                                 @if (f.Estado == EstadoCalibracion.EnTaller)
                                 {
-                                    <button type="button" class="btn btn-sm btn-primary" @onclick="() => AbrirResultado(f)">Registrar resultado</button>
+                                    <button type="button" class="btn btn-sm btn-primary btn-icono" aria-label="Registrar resultado" data-tooltip="Registrar resultado" @onclick="() => AbrirResultado(f)"><Icono Nombre="resultado" /></button>
                                 }
                                 else
                                 {
                                     if (f.Ultima?.CertificadoArchivoRuta is not null)
                                     {
-                                        <a class="btn btn-sm btn-outline-secondary" href="@($"/certificados/{f.Ultima.Id}")" target="_blank" rel="noopener" data-enhance-nav="false" title="@f.Ultima.CertificadoArchivoNombre">Ver certificado</a>
+                                        <a class="btn btn-sm btn-outline-secondary btn-icono" href="@($"/certificados/{f.Ultima.Id}")" target="_blank" rel="noopener" data-enhance-nav="false" aria-label="Ver certificado" data-tooltip="Ver certificado"><Icono Nombre="pdf" /></a>
                                     }
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => AbrirEnvioFila(f)">Enviar a calibración</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Enviar a calibración" data-tooltip="Enviar a calibración" @onclick="() => AbrirEnvioFila(f)"><Icono Nombre="enviar" /></button>
                                 }
                             </td>
                         </tr>

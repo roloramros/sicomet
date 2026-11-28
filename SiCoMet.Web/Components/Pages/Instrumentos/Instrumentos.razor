@@ -93,10 +93,10 @@
                                     <span class="badge badge-inactivo">Inactivo</span>
                                 }
                             </td>
-                            <td>
-                                <a href="@($"/instrumentos/ficha/{i.Id}")" class="btn btn-sm btn-outline-secondary">Ficha</a>
-                                <a href="@($"/instrumentos/editar/{i.Id}")" class="btn btn-sm btn-outline-secondary">Editar</a>
-                                <a href="@($"/instrumentos/eliminar/{i.Id}")" class="btn btn-sm btn-outline-danger">Eliminar</a>
+                            <td class="nowrap">
+                                <a href="@($"/instrumentos/ficha/{i.Id}")" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Ver ficha" data-tooltip="Ver ficha"><Icono Nombre="ficha" /></a>
+                                <a href="@($"/instrumentos/editar/{i.Id}")" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Editar" data-tooltip="Editar"><Icono Nombre="editar" /></a>
+                                <a href="@($"/instrumentos/eliminar/{i.Id}")" class="btn btn-sm btn-outline-danger btn-icono" aria-label="Eliminar" data-tooltip="Eliminar"><Icono Nombre="eliminar" /></a>
                             </td>
                         </tr>
                     }
