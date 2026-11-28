@@ -23,15 +23,15 @@
     }
 
     <div class="filtros-form">
-        <input type="text" placeholder="Buscar por número de tanque..." @bind="filtroTexto" @bind:event="oninput" class="form-control" />
-        <select @bind="filtroProductoId" class="form-control">
+        <input type="text" placeholder="Buscar por número de tanque..." @bind="filtroTexto" @bind:event="oninput" @bind:after="ReiniciarPagina" class="form-control" />
+        <select @bind="filtroProductoId" @bind:after="ReiniciarPagina" class="form-control">
             <option value="0">Todos los productos</option>
             @foreach (var p in productos)
             {
                 <option value="@p.Id">@p.Nombre</option>
             }
         </select>
-        <select @bind="filtroCertificado" class="form-control">
+        <select @bind="filtroCertificado" @bind:after="ReiniciarPagina" class="form-control">
             <option value="">Todos los certificados</option>
             <option value="Vigente">Vigente</option>
             <option value="Vencido">Vencido</option>
@@ -72,7 +72,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var t in filtrados)
+                    @foreach (var t in filtrados.Paginar(pagina, tamanoPagina))
                     {
                         <tr>
                             <td>@t.Numero</td>
@@ -103,7 +103,7 @@
                     }
                 </tbody>
             </table>
-            <p class="text-muted registro-contador">Mostrando @filtrados.Count de @tanques.Count tanques.</p>
+            <Paginador Total="@filtrados.Count" TotalSinFiltro="@tanques.Count" Unidad="tanques" @bind-Pagina="pagina" @bind-TamanoPagina="tamanoPagina" />
         }
     }
 </div>
@@ -115,6 +115,10 @@
     private string filtroTexto = "";
     private int filtroProductoId = 0;
     private string filtroCertificado = "";
+    private int pagina = 1;
+    private int tamanoPagina = Paginacion.TamanoPorDefecto;
+
+    private void ReiniciarPagina() => pagina = 1;
 
     [SupplyParameterFromQuery]
     private string? Mensaje { get; set; }

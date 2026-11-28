@@ -45,15 +45,15 @@
         </div>
 
         <div class="filtros-form">
-            <input type="text" placeholder="Buscar por serie o posición..." @bind="filtroTexto" @bind:event="oninput" class="form-control" />
-            <select @bind="filtroAreaId" class="form-control">
+            <input type="text" placeholder="Buscar por serie o posición..." @bind="filtroTexto" @bind:event="oninput" @bind:after="ReiniciarPagina" class="form-control" />
+            <select @bind="filtroAreaId" @bind:after="ReiniciarPagina" class="form-control">
                 <option value="0">Todas las áreas</option>
                 @foreach (var a in areas)
                 {
                     <option value="@a.Id">@a.Nombre</option>
                 }
             </select>
-            <select @bind="filtroTipoId" class="form-control">
+            <select @bind="filtroTipoId" @bind:after="ReiniciarPagina" class="form-control">
                 <option value="0">Todos los tipos</option>
                 @foreach (var t in tipos)
                 {
@@ -84,7 +84,9 @@
             .Where(f => filtroTipoId == 0 || f.Instrumento.TipoInstrumentoId == filtroTipoId)
             .ToList();
 
-        var seleccionables = filtrados
+        var visibles = filtrados.Paginar(pagina, tamanoPagina);
+
+        var seleccionables = visibles
             .Where(f => f.Estado != EstadoCalibracion.EnTaller)
             .Select(f => f.Instrumento.Id)
             .ToList();
@@ -113,7 +115,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var f in filtrados)
+                    @foreach (var f in visibles)
                     {
                         <tr>
                             <td>
@@ -154,7 +156,7 @@
                     }
                 </tbody>
             </table>
-            <p class="text-muted registro-contador">Mostrando @filtrados.Count de @filas.Count instrumentos activos.</p>
+            <Paginador Total="@filtrados.Count" TotalSinFiltro="@filas.Count" Unidad="instrumentos activos" @bind-Pagina="pagina" @bind-TamanoPagina="tamanoPagina" />
         }
     }
 </div>
@@ -196,6 +198,10 @@
     private string filtroTexto = "";
     private int filtroAreaId = 0;
     private int filtroTipoId = 0;
+    private int pagina = 1;
+    private int tamanoPagina = Paginacion.TamanoPorDefecto;
+
+    private void ReiniciarPagina() => pagina = 1;
 
     private HashSet<int> seleccion = new();
     private string? mensajeOk;
@@ -271,7 +277,11 @@
         _ => 3
     };
 
-    private void SeleccionarEstado(string clave) => filtroEstado = filtroEstado == clave ? "" : clave;
+    private void SeleccionarEstado(string clave)
+    {
+        filtroEstado = filtroEstado == clave ? "" : clave;
+        pagina = 1;
+    }
 
     private void LimpiarFiltros()
     {
@@ -279,6 +289,7 @@
         filtroTexto = "";
         filtroAreaId = 0;
         filtroTipoId = 0;
+        pagina = 1;
     }
 
     private void AlternarSeleccion(int id, ChangeEventArgs e)

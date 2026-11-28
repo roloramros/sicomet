@@ -801,3 +801,53 @@ a.enlace-ficha:hover {
         transform: translateX(-50%) !important;
     }
 }
+
+/* ===== Encabezados de tabla fijos al desplazarse ===== 
+   Solo el encabezado propio de cada tabla (> thead > tr > th), no el de tablas anidadas. */
+.tabla-usuarios > thead > tr > th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    /* Con border-collapse los bordes no acompañan al encabezado fijo: esta línea los reemplaza */
+    box-shadow: inset 0 -1px 0 var(--color-verde-oscuro);
+}
+
+/* ===== Paginación de listados ===== */
+.paginador {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin-top: 0.75rem;
+    font-size: 0.85rem;
+    color: var(--color-gris-85);
+}
+
+.paginador-tamano {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+}
+
+.paginador-tamano .form-select {
+    width: auto;
+    padding-top: 0.15rem;
+    padding-bottom: 0.15rem;
+}
+
+.paginador-paginas {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: auto;
+}
+
+.paginador-paginas .btn {
+    min-width: 32px;
+}
+
+.paginador-actual {
+    padding: 0 0.5rem;
+    white-space: nowrap;
+}

@@ -14,8 +14,8 @@
     <p class="page-subtitle">Historial de inicios de sesión al sistema.</p>
 
     <div class="filtros-form">
-        <input type="text" placeholder="Buscar por correo..." @bind="filtroEmail" @bind:event="oninput" class="form-control" />
-        <select @bind="filtroEstado" class="form-control">
+        <input type="text" placeholder="Buscar por correo..." @bind="filtroEmail" @bind:event="oninput" @bind:after="ReiniciarPagina" class="form-control" />
+        <select @bind="filtroEstado" @bind:after="ReiniciarPagina" class="form-control">
             <option value="">Todos</option>
             <option value="exitoso">Exitosos</option>
             <option value="fallido">Fallidos</option>
@@ -50,7 +50,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var r in filtrados)
+                    @foreach (var r in filtrados.Paginar(pagina, tamanoPagina))
                     {
                         <tr>
                             <td>@r.Email</td>
@@ -71,7 +71,8 @@
                     }
                 </tbody>
             </table>
-            <p class="text-muted registro-contador">Mostrando @filtrados.Count de @registros.Count registros (últimos @LimiteRegistros).</p>
+            <Paginador Total="@filtrados.Count" TotalSinFiltro="@registros.Count" Unidad="registros" @bind-Pagina="pagina" @bind-TamanoPagina="tamanoPagina" />
+            <p class="text-muted registro-contador">Se consultan los últimos @LimiteRegistros registros.</p>
         }
     }
 </div>
@@ -82,6 +83,10 @@
     private List<RegistroAcceso>? registros;
     private string filtroEmail = "";
     private string filtroEstado = "";
+    private int pagina = 1;
+    private int tamanoPagina = Paginacion.TamanoPorDefecto;
+
+    private void ReiniciarPagina() => pagina = 1;
 
     protected override async Task OnInitializedAsync()
     {

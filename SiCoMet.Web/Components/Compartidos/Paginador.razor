@@ -1,0 +1,80 @@
+@using SiCoMet.Web.Data
+@* Barra de paginación para las tablas de listado. La página que lo usa guarda el estado:
+       <Paginador Total="filtrados.Count" @bind-Pagina="pagina" @bind-TamanoPagina="tamanoPagina" />
+   y muestra solo las filas de la página con filtrados.Paginar(pagina, tamanoPagina).
+   TamanoPagina = 0 significa "Todos". Requiere una página interactiva. *@
+
+<div class="paginador">
+    <label class="paginador-tamano">
+        Mostrar
+        <select class="form-select form-select-sm" value="@TamanoPagina" @onchange="CambiarTamano">
+            @foreach (var t in Paginacion.Tamanos)
+            {
+                <option value="@t">@(t == 0 ? "Todos" : t.ToString())</option>
+            }
+        </select>
+    </label>
+
+    <span class="paginador-rango">
+        @if (Total == 0)
+        {
+            <span>Sin registros</span>
+        }
+        else
+        {
+            <span>@Desde–@Hasta de @Total@(string.IsNullOrEmpty(Unidad) ? "" : " " + Unidad)@(TotalSinFiltro > Total ? $" (filtrados de {TotalSinFiltro})" : "")</span>
+        }
+    </span>
+
+    @if (TotalPaginas > 1)
+    {
+        <nav class="paginador-paginas" aria-label="Paginación">
+            <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(PaginaActual == 1)" @onclick="() => IrA(1)" aria-label="Primera página">«</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(PaginaActual == 1)" @onclick="() => IrA(PaginaActual - 1)" aria-label="Página anterior">‹</button>
+            <span class="paginador-actual">Página @PaginaActual de @TotalPaginas</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(PaginaActual == TotalPaginas)" @onclick="() => IrA(PaginaActual + 1)" aria-label="Página siguiente">›</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(PaginaActual == TotalPaginas)" @onclick="() => IrA(TotalPaginas)" aria-label="Última página">»</button>
+        </nav>
+    }
+</div>
+
+@code {
+    /// <summary>Cantidad total de filas (ya filtradas).</summary>
+    [Parameter, EditorRequired]
+    public int Total { get; set; }
+
+    [Parameter]
+    public int Pagina { get; set; } = 1;
+
+    [Parameter]
+    public EventCallback<int> PaginaChanged { get; set; }
+
+    /// <summary>Filas por página; 0 = todas.</summary>
+    [Parameter]
+    public int TamanoPagina { get; set; } = Paginacion.TamanoPorDefecto;
+
+    [Parameter]
+    public EventCallback<int> TamanoPaginaChanged { get; set; }
+
+    /// <summary>Texto opcional después del total, p. ej. "instrumentos".</summary>
+    [Parameter]
+    public string? Unidad { get; set; }
+
+    /// <summary>Opcional: total antes de aplicar filtros, para mostrar "(filtrados de N)".</summary>
+    [Parameter]
+    public int? TotalSinFiltro { get; set; }
+
+    private int TotalPaginas => Paginacion.TotalPaginas(Total, TamanoPagina);
+    private int PaginaActual => Paginacion.Ajustar(Pagina, Total, TamanoPagina);
+    private int Desde => TamanoPagina == 0 ? 1 : (PaginaActual - 1) * TamanoPagina + 1;
+    private int Hasta => TamanoPagina == 0 ? Total : Math.Min(PaginaActual * TamanoPagina, Total);
+
+    private async Task IrA(int pagina) => await PaginaChanged.InvokeAsync(Math.Clamp(pagina, 1, TotalPaginas));
+
+    private async Task CambiarTamano(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var tamano) || !Paginacion.Tamanos.Contains(tamano)) return;
+        await TamanoPaginaChanged.InvokeAsync(tamano);
+        await PaginaChanged.InvokeAsync(1);
+    }
+}

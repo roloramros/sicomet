@@ -1,5 +1,6 @@
 ﻿@page "/usuarios"
 @attribute [Authorize(Roles = Roles.Administrador)]
+@rendermode InteractiveServer
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Identity
 @using SiCoMet.Web.Data
@@ -43,7 +44,7 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach (var u in usuarios)
+                @foreach (var u in usuarios.Paginar(pagina, tamanoPagina))
                 {
                     <tr>
                         <td>@u.NombreCompleto</td>
@@ -67,10 +68,13 @@
                 }
             </tbody>
         </table>
+        <Paginador Total="@usuarios.Count" Unidad="usuarios" @bind-Pagina="pagina" @bind-TamanoPagina="tamanoPagina" />
     }
 </div>
 
 @code {
+    private int pagina = 1;
+    private int tamanoPagina = Paginacion.TamanoPorDefecto;
     private List<FilaUsuario>? usuarios;
 
     [SupplyParameterFromQuery]

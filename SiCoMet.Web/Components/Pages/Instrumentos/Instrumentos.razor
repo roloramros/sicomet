@@ -23,15 +23,15 @@
     }
 
     <div class="filtros-form">
-        <input type="text" placeholder="Buscar por serie o posición..." @bind="filtroTexto" @bind:event="oninput" class="form-control" />
-        <select @bind="filtroAreaId" class="form-control">
+        <input type="text" placeholder="Buscar por serie o posición..." @bind="filtroTexto" @bind:event="oninput" @bind:after="ReiniciarPagina" class="form-control" />
+        <select @bind="filtroAreaId" @bind:after="ReiniciarPagina" class="form-control">
             <option value="0">Todas las áreas</option>
             @foreach (var a in areas)
             {
                 <option value="@a.Id">@a.Nombre</option>
             }
         </select>
-        <select @bind="filtroTipoId" class="form-control">
+        <select @bind="filtroTipoId" @bind:after="ReiniciarPagina" class="form-control">
             <option value="0">Todos los tipos</option>
             @foreach (var t in tipos)
             {
@@ -74,7 +74,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var i in filtrados)
+                    @foreach (var i in filtrados.Paginar(pagina, tamanoPagina))
                     {
                         <tr>
                             <td><a href="@($"/instrumentos/ficha/{i.Id}")" class="enlace-ficha">@i.Serie</a></td>
@@ -102,7 +102,7 @@
                     }
                 </tbody>
             </table>
-            <p class="text-muted registro-contador">Mostrando @filtrados.Count de @instrumentos.Count instrumentos.</p>
+            <Paginador Total="@filtrados.Count" TotalSinFiltro="@instrumentos.Count" Unidad="instrumentos" @bind-Pagina="pagina" @bind-TamanoPagina="tamanoPagina" />
         }
     }
 </div>
@@ -115,6 +115,10 @@
     private string filtroTexto = "";
     private int filtroAreaId = 0;
     private int filtroTipoId = 0;
+    private int pagina = 1;
+    private int tamanoPagina = Paginacion.TamanoPorDefecto;
+
+    private void ReiniciarPagina() => pagina = 1;
 
     [SupplyParameterFromQuery]
     private string? Mensaje { get; set; }

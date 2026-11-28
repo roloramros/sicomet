@@ -1,5 +1,6 @@
 ﻿@page "/productos"
 @attribute [Authorize(Roles = Roles.Administrador)]
+@rendermode InteractiveServer
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
 @using SiCoMet.Web.Data
@@ -41,7 +42,7 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach (var p in productos)
+                @foreach (var p in productos.Paginar(pagina, tamanoPagina))
                 {
                     <tr>
                         <td>@p.Nombre</td>
@@ -64,10 +65,13 @@
                 }
             </tbody>
         </table>
+        <Paginador Total="@productos.Count" Unidad="productos" @bind-Pagina="pagina" @bind-TamanoPagina="tamanoPagina" />
     }
 </div>
 
 @code {
+    private int pagina = 1;
+    private int tamanoPagina = Paginacion.TamanoPorDefecto;
     private List<Producto>? productos;
 
     [SupplyParameterFromQuery]
