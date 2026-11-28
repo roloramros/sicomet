@@ -20,53 +20,61 @@
                 <nav class="sidebar-body" aria-label="Navegación principal">
                     <div class="nav-section">
                         <div class="nav-section-title">Principal</div>
-                        <NavLink href="/dashboard" class="nav-item" Match="NavLinkMatch.All">
-                            <span>Inicio</span>
-                        </NavLink>
+                        <div class="nav-items">
+                            <NavLink href="/dashboard" class="nav-item" Match="NavLinkMatch.All">
+                                <span>Inicio</span>
+                            </NavLink>
+                        </div>
                     </div>
 
                     <AuthorizeView Roles="@Roles.Administrador">
                         <Authorized>
                             <div class="nav-section">
                                 <div class="nav-section-title">Calibración</div>
-                                <NavLink href="/calibraciones" class="nav-item">
-                                    <span>Panel de calibración</span>
-                                </NavLink>
-                                <NavLink href="/plan-calibracion" class="nav-item">
-                                    <span>Plan de calibración</span>
-                                </NavLink>
-                                <NavLink href="/areas" class="nav-item">
-                                    <span>Áreas</span>
-                                </NavLink>
-                                <NavLink href="/tipos-instrumento" class="nav-item">
-                                    <span>Tipos de instrumento</span>
-                                </NavLink>
-                                <NavLink href="/instrumentos" class="nav-item">
-                                    <span>Instrumentos</span>
-                                </NavLink>
+                                <div class="nav-items">
+                                    <NavLink href="/calibraciones" class="nav-item">
+                                        <span>Panel de calibración</span>
+                                    </NavLink>
+                                    <NavLink href="/plan-calibracion" class="nav-item">
+                                        <span>Plan de calibración</span>
+                                    </NavLink>
+                                    <NavLink href="/areas" class="nav-item">
+                                        <span>Áreas</span>
+                                    </NavLink>
+                                    <NavLink href="/tipos-instrumento" class="nav-item">
+                                        <span>Tipos de instrumento</span>
+                                    </NavLink>
+                                    <NavLink href="/instrumentos" class="nav-item">
+                                        <span>Instrumentos</span>
+                                    </NavLink>
+                                </div>
                             </div>
 
                             <div class="nav-section">
                                 <div class="nav-section-title">Tanques</div>
-                                <NavLink href="/tanques" class="nav-item">
-                                    <span>Tanques</span>
-                                </NavLink>
-                                <NavLink href="/productos" class="nav-item">
-                                    <span>Productos</span>
-                                </NavLink>
+                                <div class="nav-items">
+                                    <NavLink href="/tanques" class="nav-item">
+                                        <span>Tanques</span>
+                                    </NavLink>
+                                    <NavLink href="/productos" class="nav-item">
+                                        <span>Productos</span>
+                                    </NavLink>
+                                </div>
                             </div>
 
                             <div class="nav-section">
                                 <div class="nav-section-title">Administración</div>
-                                <NavLink href="/usuarios" class="nav-item">
-                                    <span>Usuarios</span>
-                                </NavLink>
-                                <NavLink href="/accesos" class="nav-item">
-                                    <span>Control de acceso</span>
-                                </NavLink>
-                                <NavLink href="/auditoria" class="nav-item">
-                                    <span>Auditoría</span>
-                                </NavLink>
+                                <div class="nav-items">
+                                    <NavLink href="/usuarios" class="nav-item">
+                                        <span>Usuarios</span>
+                                    </NavLink>
+                                    <NavLink href="/accesos" class="nav-item">
+                                        <span>Control de acceso</span>
+                                    </NavLink>
+                                    <NavLink href="/auditoria" class="nav-item">
+                                        <span>Auditoría</span>
+                                    </NavLink>
+                                </div>
                             </div>
                         </Authorized>
                     </AuthorizeView>
