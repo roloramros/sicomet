@@ -31,6 +31,11 @@
     }
     else
     {
+        @if (mensaje is not null)
+        {
+            <div class="alert @(mensajeEsError ? "alert-danger" : "alert-success")">@mensaje</div>
+        }
+
         <h2 class="ficha-titulo">Estado actual</h2>
         <div class="ficha-estado">
             <span class="badge @ClaseBadge()">@Etiqueta()</span>
@@ -108,6 +113,12 @@
                                 @if (string.IsNullOrWhiteSpace(c.CertificadoNumero) && c.CertificadoArchivoRuta is null)
                                 {
                                     <span>—</span>
+                                }
+                                @if (c.FechaCalibracion is not null)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => certificadoEditando = c">
+                                        @(c.CertificadoArchivoRuta is null ? "Adjuntar PDF" : "Reemplazar")
+                                    </button>
                                 }
                             </td>
                             <td class="nowrap">@(c.FechaProximaCalibracion?.ToString("dd/MM/yyyy") ?? "—")</td>
@@ -194,6 +205,15 @@
     }
 </div>
 
+@if (certificadoEditando is not null && instrumento is not null)
+{
+    <CertificadoCalibracionModal Calibracion="certificadoEditando"
+                                 Serie="@instrumento.Serie"
+                                 OnCerrar="() => certificadoEditando = null"
+                                 OnGuardado="AlGuardarCertificado"
+                                 OnConflicto="AlConflictoCertificado" />
+}
+
 @code {
     private const int LimiteActividad = 50;
 
@@ -209,6 +229,9 @@
     private DateOnly hoy;
     private List<RegistroAuditoria> actividad = new();
     private readonly HashSet<int> expandidos = new();
+    private Calibracion? certificadoEditando;
+    private string? mensaje;
+    private bool mensajeEsError;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -260,6 +283,22 @@
             .Where(r => patron.IsMatch(r.Mensaje))
             .Take(LimiteActividad)
             .ToList();
+    }
+
+    private async Task AlGuardarCertificado(string texto)
+    {
+        certificadoEditando = null;
+        await OnParametersSetAsync();
+        mensaje = texto;
+        mensajeEsError = false;
+    }
+
+    private async Task AlConflictoCertificado(string texto)
+    {
+        certificadoEditando = null;
+        await OnParametersSetAsync();
+        mensaje = texto;
+        mensajeEsError = true;
     }
 
     private void AlternarDetalle(int id)

@@ -1,0 +1,197 @@
+@using Microsoft.EntityFrameworkCore
+@using SiCoMet.Web.Data
+@inject ApplicationDbContext DbContext
+@inject IAuditoriaService Auditoria
+@inject CertificadoService Certificados
+
+@* Adjuntar o reemplazar el certificado (número y PDF) de una calibración que ya tiene
+   resultado registrado. Lo usa la ficha del instrumento. El componente solo existe mientras
+   el modal está abierto: quien lo usa lo muestra con un @if y lo cierra al recibir OnCerrar,
+   OnGuardado u OnConflicto. *@
+
+<div class="modal-fondo">
+    <div class="modal-caja" role="dialog" aria-modal="true" aria-labelledby="titulo-certificado">
+        <h2 id="titulo-certificado">@(TienePdf ? "Reemplazar certificado" : "Adjuntar certificado")</h2>
+
+        <p class="mb-3">
+            <strong>@Serie</strong><br />
+            <span class="text-muted">Calibrado el @(Calibracion.FechaCalibracion?.ToString("dd/MM/yyyy") ?? "—")</span>
+        </p>
+
+        @if (errores.Count > 0)
+        {
+            <div class="alert alert-danger">
+                <ul class="mb-0">
+                    @foreach (var e in errores)
+                    {
+                        <li>@e</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <div class="form-group mb-3">
+            <label>Número de certificado</label>
+            <input type="text" class="form-control" maxlength="100" @bind="numero" @bind:event="oninput" />
+        </div>
+
+        <div class="form-group mb-3">
+            <label>Certificado de calibración en PDF@(TienePdf ? " (dejar vacío para conservar el actual)" : "")</label>
+            <InputFile class="form-control" accept=".pdf,application/pdf" OnChange="SeleccionarArchivo" />
+            @if (archivoError is not null)
+            {
+                <div class="form-text text-danger">@archivoError</div>
+            }
+            else if (archivo is not null)
+            {
+                <div class="form-text">Seleccionado: @archivo.Name (@FormatoTamano(archivo.Size))@(TienePdf ? ". Reemplazará al PDF actual." : "")</div>
+            }
+            else if (TienePdf)
+            {
+                <div class="form-text">Actual: @Calibracion.CertificadoArchivoNombre. Solo PDF, máximo 10 MB.</div>
+            }
+            else
+            {
+                <div class="form-text">Solo PDF, máximo 10 MB.</div>
+            }
+        </div>
+
+        <div class="modal-acciones">
+            <button type="button" class="btn btn-outline-secondary" @onclick="() => OnCerrar.InvokeAsync()" disabled="@guardando">Cancelar</button>
+            <button type="button" class="btn btn-primary" @onclick="Guardar" disabled="@guardando">Guardar certificado</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>Calibración con resultado registrado (no hace falta que esté rastreada por EF).</summary>
+    [Parameter, EditorRequired]
+    public Calibracion Calibracion { get; set; } = null!;
+
+    /// <summary>Serie del instrumento, para el título y la auditoría.</summary>
+    [Parameter, EditorRequired]
+    public string Serie { get; set; } = string.Empty;
+
+    /// <summary>El usuario canceló.</summary>
+    [Parameter]
+    public EventCallback OnCerrar { get; set; }
+
+    /// <summary>Se guardó el certificado; recibe el mensaje de éxito para mostrar.</summary>
+    [Parameter]
+    public EventCallback<string> OnGuardado { get; set; }
+
+    /// <summary>No se guardó porque la calibración ya no existe o no tiene resultado; recibe el mensaje de error.</summary>
+    [Parameter]
+    public EventCallback<string> OnConflicto { get; set; }
+
+    private string? numero;
+    private IBrowserFile? archivo;
+    private string? archivoError;
+    private List<string> errores = new();
+    private bool guardando;
+
+    private bool TienePdf => Calibracion.CertificadoArchivoRuta is not null;
+
+    protected override void OnInitialized()
+    {
+        numero = Calibracion.CertificadoNumero;
+    }
+
+    private void SeleccionarArchivo(InputFileChangeEventArgs e)
+    {
+        archivo = null;
+        archivoError = CertificadoService.ValidarSeleccion(e.File);
+        if (archivoError is null) archivo = e.File;
+    }
+
+    private static string FormatoTamano(long bytes) =>
+        bytes >= 1024 * 1024 ? $"{bytes / 1024d / 1024d:0.0} MB" : $"{Math.Max(1, bytes / 1024)} KB";
+
+    private async Task Guardar()
+    {
+        errores.Clear();
+
+        var numeroLimpio = numero?.Trim();
+        if (string.IsNullOrWhiteSpace(numeroLimpio))
+            errores.Add("Indique el número de certificado.");
+        else if (numeroLimpio.Length > 100)
+            errores.Add("El número de certificado no puede superar los 100 caracteres.");
+
+        if (archivoError is not null)
+            errores.Add(archivoError);
+        else if (archivo is null && !TienePdf)
+            errores.Add("Adjunte el certificado en PDF.");
+
+        if (errores.Count > 0) return;
+
+        guardando = true;
+        CertificadoGuardado? nuevo = null;
+        var guardadoEnBase = false;
+        try
+        {
+            var calibracion = await DbContext.Calibraciones.FirstOrDefaultAsync(c => c.Id == Calibracion.Id);
+            if (calibracion is null || calibracion.FechaCalibracion is null)
+            {
+                await OnConflicto.InvokeAsync("La calibración ya no existe o no tiene resultado registrado. Se actualizó la ficha.");
+                return;
+            }
+
+            var numeroAnterior = calibracion.CertificadoNumero;
+            var rutaAnterior = calibracion.CertificadoArchivoRuta;
+
+            if (archivo is not null)
+            {
+                nuevo = await Certificados.GuardarAsync(archivo);
+                calibracion.CertificadoArchivoNombre = nuevo.Nombre;
+                calibracion.CertificadoArchivoRuta = nuevo.Ruta;
+                calibracion.CertificadoArchivoTamano = nuevo.Tamano;
+                calibracion.CertificadoArchivoFecha = DateTime.UtcNow;
+            }
+
+            calibracion.CertificadoNumero = numeroLimpio;
+
+            if (nuevo is null && numeroAnterior == numeroLimpio)
+            {
+                await OnGuardado.InvokeAsync("No se realizaron cambios en el certificado.");
+                return;
+            }
+
+            await DbContext.SaveChangesAsync();
+            guardadoEnBase = true;
+
+            // El PDF anterior se borra solo cuando la base ya apunta al nuevo.
+            if (nuevo is not null && rutaAnterior is not null)
+                Certificados.Eliminar(rutaAnterior);
+
+            var partes = new List<string>();
+            if (nuevo is not null)
+                partes.Add(rutaAnterior is null ? "adjuntó el PDF" : "reemplazó el PDF");
+            if (numeroAnterior != numeroLimpio)
+                partes.Add($"número {(string.IsNullOrWhiteSpace(numeroAnterior) ? "—" : numeroAnterior)} → {numeroLimpio}");
+
+            await Auditoria.RegistrarAsync(
+                "Calibración",
+                TipoAccionAuditoria.Editar,
+                Truncar($"Actualizó el certificado de la calibración de {Serie} del {calibracion.FechaCalibracion:dd/MM/yyyy}: {string.Join("; ", partes)}"));
+
+            await OnGuardado.InvokeAsync($"Certificado de {Serie} actualizado.");
+        }
+        catch (CertificadoInvalidoException ex)
+        {
+            errores.Add(ex.Message);
+        }
+        catch (DbUpdateException)
+        {
+            errores.Add("No se pudo guardar el certificado. Intente de nuevo.");
+        }
+        finally
+        {
+            // Si el PDF nuevo quedó en disco pero la base no llegó a apuntarlo, se borra.
+            if (nuevo is not null && !guardadoEnBase)
+                Certificados.Eliminar(nuevo.Ruta);
+            guardando = false;
+        }
+    }
+
+    private static string Truncar(string texto) => texto.Length <= 500 ? texto : texto[..497] + "...";
+}

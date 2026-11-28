@@ -67,12 +67,12 @@
         }
 
         <div class="form-group mb-3">
-            <label>Número de certificado (opcional)</label>
+            <label>Número de certificado</label>
             <input type="text" class="form-control" maxlength="100" @bind="resCertificado" @bind:event="oninput" />
         </div>
 
         <div class="form-group mb-3">
-            <label>Certificado de calibración en PDF (opcional)</label>
+            <label>Certificado de calibración en PDF</label>
             <InputFile class="form-control" accept=".pdf,application/pdf" OnChange="SeleccionarCertificado" />
             @if (resArchivoError is not null)
             {
@@ -189,11 +189,15 @@
         if ((resMotivo?.Length ?? 0) > 500 || (resObservaciones?.Length ?? 0) > 500)
             errores.Add("El motivo y las observaciones no pueden superar los 500 caracteres.");
 
-        if ((resCertificado?.Length ?? 0) > 100)
+        if (string.IsNullOrWhiteSpace(resCertificado))
+            errores.Add("Indique el número de certificado.");
+        else if (resCertificado.Trim().Length > 100)
             errores.Add("El número de certificado no puede superar los 100 caracteres.");
 
         if (resArchivoError is not null)
             errores.Add(resArchivoError);
+        else if (resArchivo is null)
+            errores.Add("Adjunte el certificado de calibración en PDF.");
 
         if (errores.Count > 0) return;
 
@@ -221,7 +225,7 @@
             calibracion.FechaProximaCalibracion = resFechaProxima;
             calibracion.EstadoTecnico = resEstado;
             calibracion.MotivoNoApto = resEstado == EstadoTecnico.NoApto ? resMotivo!.Trim() : null;
-            calibracion.CertificadoNumero = string.IsNullOrWhiteSpace(resCertificado) ? null : resCertificado.Trim();
+            calibracion.CertificadoNumero = resCertificado!.Trim();
             calibracion.Observaciones = string.IsNullOrWhiteSpace(resObservaciones) ? null : resObservaciones.Trim();
             await DbContext.SaveChangesAsync();
 
