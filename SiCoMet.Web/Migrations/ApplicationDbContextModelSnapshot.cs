@@ -154,6 +154,64 @@ namespace SiCoMet.Web.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("SiCoMet.Web.Data.AforoTanque", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("CertificadoArchivoFecha")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CertificadoArchivoNombre")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("CertificadoArchivoRuta")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<long?>("CertificadoArchivoTamano")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("CertificadoNumero")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("EntidadAforo")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateOnly>("FechaAforo")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("FechaRegistro")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("RegistradoPorId")
+                        .HasColumnType("text");
+
+                    b.Property<int>("TanqueId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("VigenciaHasta")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RegistradoPorId");
+
+                    b.HasIndex("TanqueId");
+
+                    b.ToTable("AforosTanque");
+                });
+
             modelBuilder.Entity("SiCoMet.Web.Data.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -484,15 +542,8 @@ namespace SiCoMet.Web.Migrations
                     b.Property<decimal?>("DiametroNominal")
                         .HasColumnType("numeric");
 
-                    b.Property<string>("EntidadAforo")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
                     b.Property<decimal?>("FactorVolumen")
                         .HasColumnType("numeric");
-
-                    b.Property<DateOnly?>("FechaUltimaCalibracion")
-                        .HasColumnType("date");
 
                     b.Property<decimal?>("MasaTechoFlotante")
                         .HasColumnType("numeric");
@@ -502,10 +553,6 @@ namespace SiCoMet.Web.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
-                    b.Property<string>("NumeroCertificadoAforo")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
                     b.Property<int?>("ProductoId")
                         .HasColumnType("integer");
 
@@ -514,9 +561,6 @@ namespace SiCoMet.Web.Migrations
 
                     b.Property<int?>("TipoTecho")
                         .HasColumnType("integer");
-
-                    b.Property<DateOnly?>("VigenciaCertificado")
-                        .HasColumnType("date");
 
                     b.HasKey("Id");
 
@@ -601,6 +645,23 @@ namespace SiCoMet.Web.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SiCoMet.Web.Data.AforoTanque", b =>
+                {
+                    b.HasOne("SiCoMet.Web.Data.ApplicationUser", "RegistradoPor")
+                        .WithMany()
+                        .HasForeignKey("RegistradoPorId");
+
+                    b.HasOne("SiCoMet.Web.Data.Tanque", "Tanque")
+                        .WithMany("Aforos")
+                        .HasForeignKey("TanqueId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RegistradoPor");
+
+                    b.Navigation("Tanque");
+                });
+
             modelBuilder.Entity("SiCoMet.Web.Data.Calibracion", b =>
                 {
                     b.HasOne("SiCoMet.Web.Data.ApplicationUser", "Calibrador")
@@ -659,6 +720,11 @@ namespace SiCoMet.Web.Migrations
             modelBuilder.Entity("SiCoMet.Web.Data.Producto", b =>
                 {
                     b.Navigation("Tanques");
+                });
+
+            modelBuilder.Entity("SiCoMet.Web.Data.Tanque", b =>
+                {
+                    b.Navigation("Aforos");
                 });
 
             modelBuilder.Entity("SiCoMet.Web.Data.TipoInstrumento", b =>
