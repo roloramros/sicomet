@@ -50,25 +50,6 @@ public class Tanque
     [Display(Name = "Factor de volumen")]
     public decimal? FactorVolumen { get; set; }
 
-    [Display(Name = "Fecha de última calibración")]
-    public DateOnly? FechaUltimaCalibracion { get; set; }
-
-    [MaxLength(100)]
-    [Display(Name = "Número del certificado de aforo")]
-    public string? NumeroCertificadoAforo { get; set; }
-
-    [MaxLength(200)]
-    [Display(Name = "Entidad que realizó el aforo")]
-    public string? EntidadAforo { get; set; }
-
-    [Display(Name = "Vigencia del certificado")]
-    public DateOnly? VigenciaCertificado { get; set; }
-
-    // Estado derivado (no se guarda)
-    public string EstadoCertificado =>
-        string.IsNullOrWhiteSpace(NumeroCertificadoAforo) && VigenciaCertificado == null
-            ? "Sin certificado"
-            : VigenciaCertificado == null
-                ? "Sin vigencia"
-                : VigenciaCertificado.Value >= DateOnly.FromDateTime(DateTime.Today) ? "Vigente" : "Vencido";
+    /// <summary>Historial de aforos. El estado del certificado se deriva del más reciente (AforoTanqueHelper).</summary>
+    public List<AforoTanque> Aforos { get; set; } = new();
 }

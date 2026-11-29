@@ -125,27 +125,7 @@
                 <InputText @bind-Value="Input.FactorVolumen" type="number" step="any" min="0" inputmode="decimal" class="form-control" />
             </div>
 
-            <div class="form-group mb-3">
-                <label>Fecha de última calibración</label>
-                <InputText @bind-Value="Input.FechaUltimaCalibracion" type="date" class="form-control" />
-            </div>
-
-            <div class="form-group mb-3">
-                <label>Número del certificado de aforo</label>
-                <InputText @bind-Value="Input.NumeroCertificadoAforo" class="form-control" />
-                <ValidationMessage For="() => Input.NumeroCertificadoAforo" class="text-danger" />
-            </div>
-
-            <div class="form-group mb-3">
-                <label>Entidad que realizó el aforo</label>
-                <InputText @bind-Value="Input.EntidadAforo" class="form-control" />
-                <ValidationMessage For="() => Input.EntidadAforo" class="text-danger" />
-            </div>
-
-            <div class="form-group mb-3">
-                <label>Vigencia del certificado</label>
-                <InputText @bind-Value="Input.VigenciaCertificado" type="date" class="form-control" />
-            </div>
+            <p class="form-text mb-3">El certificado de aforo (número, entidad, vigencia y PDF) se registra desde la ficha del tanque, con el botón «Registrar aforo».</p>
 
             <button type="submit" class="btn btn-primary">Guardar cambios</button>
             <a href="/tanques" class="btn btn-outline-secondary">Cancelar</a>

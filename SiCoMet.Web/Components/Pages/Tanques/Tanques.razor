@@ -17,9 +17,9 @@
         <a href="/tanques/nuevo" class="btn btn-primary">+ Nuevo tanque</a>
     </div>
 
-    @if (Mensaje is not null)
+    @if (mensaje is not null)
     {
-        <div class="alert alert-success">@Mensaje</div>
+        <div class="alert @(mensajeEsError ? "alert-danger" : "alert-success")">@mensaje</div>
     }
 
     <div class="filtros-form">
@@ -31,25 +31,26 @@
                 <option value="@p.Id">@p.Nombre</option>
             }
         </select>
-        <select @bind="filtroCertificado" @bind:after="ReiniciarPagina" class="form-control">
+        <select @bind="filtroEstado" @bind:after="ReiniciarPagina" class="form-control">
             <option value="">Todos los certificados</option>
-            <option value="Vigente">Vigente</option>
-            <option value="Vencido">Vencido</option>
-            <option value="Sin certificado">Sin certificado</option>
+            @foreach (var e in Enum.GetValues<EstadoAforo>())
+            {
+                <option value="@e">@AforoTanqueHelper.Etiqueta(e)</option>
+            }
         </select>
     </div>
 
-    @if (tanques is null)
+    @if (filas is null)
     {
         <p>Cargando...</p>
     }
     else
     {
-        var filtrados = tanques
-            .Where(t => string.IsNullOrWhiteSpace(filtroTexto)
-                || t.Numero.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase))
-            .Where(t => filtroProductoId == 0 || t.ProductoId == filtroProductoId)
-            .Where(t => string.IsNullOrEmpty(filtroCertificado) || t.EstadoCertificado == filtroCertificado)
+        var filtrados = filas
+            .Where(f => string.IsNullOrWhiteSpace(filtroTexto)
+                || f.Tanque.Numero.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase))
+            .Where(f => filtroProductoId == 0 || f.Tanque.ProductoId == filtroProductoId)
+            .Where(f => string.IsNullOrEmpty(filtroEstado) || f.Estado.ToString() == filtroEstado)
             .ToList();
 
         @if (filtrados.Count == 0)
@@ -72,30 +73,20 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var t in filtrados.Paginar(pagina, tamanoPagina))
+                    @foreach (var f in filtrados.Paginar(pagina, tamanoPagina))
                     {
+                        var t = f.Tanque;
                         <tr>
-                            <td>@t.Numero</td>
+                            <td><a href="@($"/tanques/ficha/{t.Id}")" class="enlace-ficha">@t.Numero</a></td>
                             <td>@(t.Producto?.Nombre ?? "—")</td>
                             <td>@(t.TipoTecho?.ToString() ?? "—")</td>
                             <td>@(t.AlturaReferencia?.ToString("0.###") ?? "—")</td>
-                            <td>@(string.IsNullOrWhiteSpace(t.NumeroCertificadoAforo) ? "—" : t.NumeroCertificadoAforo)</td>
-                            <td>@(t.VigenciaCertificado?.ToString("dd/MM/yyyy") ?? "—")</td>
-                            <td>
-                                @if (t.EstadoCertificado == "Vigente")
-                                {
-                                    <span class="badge badge-activo">Vigente</span>
-                                }
-                                else if (t.EstadoCertificado == "Vencido")
-                                {
-                                    <span class="badge badge-inactivo">Vencido</span>
-                                }
-                                else
-                                {
-                                    <span class="text-muted">@t.EstadoCertificado</span>
-                                }
-                            </td>
+                            <td>@(string.IsNullOrWhiteSpace(f.Ultimo?.CertificadoNumero) ? "—" : f.Ultimo.CertificadoNumero)</td>
+                            <td class="nowrap">@(f.Ultimo?.VigenciaHasta?.ToString("dd/MM/yyyy") ?? "—")</td>
+                            <td class="nowrap"><span class="badge badge-@AforoTanqueHelper.Clase(f.Estado)">@AforoTanqueHelper.Etiqueta(f.Estado)</span></td>
                             <td class="nowrap">
+                                <a href="@($"/tanques/ficha/{t.Id}")" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Ver ficha" data-tooltip="Ver ficha"><Icono Nombre="ficha" /></a>
+                                <button type="button" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Registrar aforo" data-tooltip="Registrar aforo" @onclick="() => tanqueAforo = t"><Icono Nombre="resultado" /></button>
                                 <a href="@($"/tanques/editar/{t.Id}")" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Editar" data-tooltip="Editar"><Icono Nombre="editar" /></a>
                                 <a href="@($"/tanques/eliminar/{t.Id}")" class="btn btn-sm btn-outline-danger btn-icono" aria-label="Eliminar" data-tooltip="Eliminar"><Icono Nombre="eliminar" /></a>
                             </td>
@@ -103,20 +94,33 @@
                     }
                 </tbody>
             </table>
-            <Paginador Total="@filtrados.Count" TotalSinFiltro="@tanques.Count" Unidad="tanques" @bind-Pagina="pagina" @bind-TamanoPagina="tamanoPagina" />
+            <Paginador Total="@filtrados.Count" TotalSinFiltro="@filas.Count" Unidad="tanques" @bind-Pagina="pagina" @bind-TamanoPagina="tamanoPagina" />
         }
     }
 </div>
 
+@if (tanqueAforo is not null)
+{
+    <RegistrarAforoModal Tanque="tanqueAforo"
+                         OnCerrar="() => tanqueAforo = null"
+                         OnRegistrado="AforoRegistrado" />
+}
+
 @code {
-    private List<Tanque>? tanques;
+    private sealed record FilaTanque(Tanque Tanque, AforoTanque? Ultimo, EstadoAforo Estado);
+
+    private List<FilaTanque>? filas;
     private List<Producto> productos = new();
 
     private string filtroTexto = "";
     private int filtroProductoId = 0;
-    private string filtroCertificado = "";
+    private string filtroEstado = "";
     private int pagina = 1;
     private int tamanoPagina = Paginacion.TamanoPorDefecto;
+
+    private Tanque? tanqueAforo;
+    private string? mensaje;
+    private bool mensajeEsError;
 
     private void ReiniciarPagina() => pagina = 1;
 
@@ -125,11 +129,35 @@
 
     protected override async Task OnInitializedAsync()
     {
+        mensaje = Mensaje;
         productos = await DbContext.Productos.OrderBy(p => p.Nombre).ToListAsync();
+        await CargarAsync();
+    }
 
-        tanques = await DbContext.Tanques
+    private async Task CargarAsync()
+    {
+        var hoy = DateOnly.FromDateTime(DateTime.Today);
+        var tanques = await DbContext.Tanques
+            .AsNoTracking()
             .Include(t => t.Producto)
+            .Include(t => t.Aforos)
             .OrderBy(t => t.Numero)
             .ToListAsync();
+
+        filas = tanques
+            .Select(t =>
+            {
+                var ultimo = AforoTanqueHelper.Ultimo(t.Aforos);
+                return new FilaTanque(t, ultimo, AforoTanqueHelper.Calcular(ultimo, hoy));
+            })
+            .ToList();
+    }
+
+    private async Task AforoRegistrado(string texto)
+    {
+        tanqueAforo = null;
+        await CargarAsync();
+        mensaje = texto;
+        mensajeEsError = false;
     }
 }

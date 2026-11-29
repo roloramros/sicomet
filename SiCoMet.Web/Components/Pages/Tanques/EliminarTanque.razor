@@ -17,6 +17,15 @@
     {
         <div class="alert alert-warning">El tanque no existe.</div>
     }
+    else if (cantidadAforos > 0)
+    {
+        <div class="alert alert-danger">
+            No se puede eliminar el tanque <strong>@tanque.Numero</strong> porque tiene
+            @cantidadAforos @(cantidadAforos == 1 ? "aforo registrado" : "aforos registrados") en su historial,
+            con sus certificados.
+        </div>
+        <a href="/tanques" class="btn btn-outline-secondary">Volver</a>
+    }
     else
     {
         <div class="alert alert-warning">
@@ -36,16 +45,21 @@
     public int Id { get; set; }
 
     private Tanque? tanque;
+    private int cantidadAforos;
     private ConfirmacionModel Confirmacion { get; set; } = new();
 
     protected override async Task OnInitializedAsync()
     {
         tanque = await DbContext.Tanques.FindAsync(Id);
+        if (tanque is not null)
+        {
+            cantidadAforos = await DbContext.AforosTanque.CountAsync(a => a.TanqueId == tanque.Id);
+        }
     }
 
     private async Task Eliminar()
     {
-        if (tanque is null)
+        if (tanque is null || cantidadAforos > 0)
         {
             return;
         }
