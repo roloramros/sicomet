@@ -15,4 +15,18 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     public DbSet<Producto> Productos => Set<Producto>();
     public DbSet<Tanque> Tanques => Set<Tanque>();
+    public DbSet<AforoTanque> AforosTanque => Set<AforoTanque>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+
+        // Un tanque con aforos no se puede eliminar desde la aplicación (EliminarTanque lo impide);
+        // Restrict lo garantiza también en la base de datos y evita perder certificados.
+        builder.Entity<AforoTanque>()
+            .HasOne(a => a.Tanque)
+            .WithMany(t => t.Aforos)
+            .HasForeignKey(a => a.TanqueId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
 }

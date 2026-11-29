@@ -126,25 +126,22 @@ public class DashboardService
         // ---------- Tanques (certificado de aforo) ----------
         var tanques = await db.Tanques
             .AsNoTracking()
-            .Select(t => new
-            {
-                Producto = t.Producto != null ? t.Producto.Nombre : null,
-                t.NumeroCertificadoAforo,
-                t.VigenciaCertificado
-            })
+            .Include(t => t.Producto)
+            .Include(t => t.Aforos)
             .ToListAsync();
 
-        var limite = hoy.AddDays(CalibracionEstadoHelper.DiasAvisoVencimiento);
-
+        // El estado de cada tanque sale de su aforo más reciente (AforoTanqueHelper).
         var tanquesEstado = tanques
             .Select(t =>
             {
-                EstadoCert e;
-                if (t.VigenciaCertificado is null) e = EstadoCert.Sin; // sin certificado o sin vigencia
-                else if (t.VigenciaCertificado.Value < hoy) e = EstadoCert.Vencido;
-                else if (t.VigenciaCertificado.Value <= limite) e = EstadoCert.PorVencer;
-                else e = EstadoCert.Vigente;
-                return (Producto: t.Producto ?? "Sin producto", Estado: e);
+                var e = AforoTanqueHelper.Calcular(AforoTanqueHelper.Ultimo(t.Aforos), hoy) switch
+                {
+                    EstadoAforo.Vigente => EstadoCert.Vigente,
+                    EstadoAforo.PorVencer => EstadoCert.PorVencer,
+                    EstadoAforo.Vencido => EstadoCert.Vencido,
+                    _ => EstadoCert.Sin // sin aforos o sin vigencia
+                };
+                return (Producto: t.Producto?.Nombre ?? "Sin producto", Estado: e);
             })
             .ToList();
 

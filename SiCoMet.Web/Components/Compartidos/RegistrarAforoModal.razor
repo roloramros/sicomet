@@ -1,0 +1,217 @@
+@using System.Security.Claims
+@using Microsoft.EntityFrameworkCore
+@using SiCoMet.Web.Data
+@inject ApplicationDbContext DbContext
+@inject IAuditoriaService Auditoria
+@inject CertificadoService Certificados
+@inject AuthenticationStateProvider AuthStateProvider
+
+@* Registrar un aforo nuevo de un tanque, con su certificado. Lo usan el listado de tanques y
+   la ficha del tanque. El componente solo existe mientras el modal está abierto: quien lo usa
+   lo muestra con un @if y lo cierra al recibir OnCerrar u OnRegistrado. *@
+
+<div class="modal-fondo">
+    <div class="modal-caja" role="dialog" aria-modal="true" aria-labelledby="titulo-aforo">
+        <h2 id="titulo-aforo">Registrar aforo</h2>
+
+        <p class="mb-3">
+            <strong>Tanque @Tanque.Numero</strong>@(Tanque.Producto is null ? "" : $" · {Tanque.Producto.Nombre}")
+        </p>
+
+        @if (errores.Count > 0)
+        {
+            <div class="alert alert-danger">
+                <ul class="mb-0">
+                    @foreach (var e in errores)
+                    {
+                        <li>@e</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <div class="form-group mb-3">
+            <label>Fecha del aforo</label>
+            <input type="date" class="form-control" @bind="fechaAforo" @bind:format="yyyy-MM-dd" max="@HoyIso" />
+        </div>
+
+        <div class="form-group mb-3">
+            <label>Vigencia del certificado (válido hasta)</label>
+            <input type="date" class="form-control" @bind="vigenciaHasta" @bind:format="yyyy-MM-dd" />
+        </div>
+
+        <div class="form-group mb-3">
+            <label>Número del certificado de aforo</label>
+            <input type="text" class="form-control" maxlength="100" @bind="numero" @bind:event="oninput" />
+        </div>
+
+        <div class="form-group mb-3">
+            <label>Entidad que realizó el aforo (opcional)</label>
+            <input type="text" class="form-control" maxlength="200" @bind="entidad" @bind:event="oninput" />
+        </div>
+
+        <div class="form-group mb-3">
+            <label>Certificado de aforo en PDF</label>
+            <InputFile class="form-control" accept=".pdf,application/pdf" OnChange="SeleccionarArchivo" />
+            @if (archivoError is not null)
+            {
+                <div class="form-text text-danger">@archivoError</div>
+            }
+            else if (archivo is not null)
+            {
+                <div class="form-text">Seleccionado: @archivo.Name (@FormatoTamano(archivo.Size))</div>
+            }
+            else
+            {
+                <div class="form-text">Solo PDF, máximo 10 MB.</div>
+            }
+        </div>
+
+        <div class="form-group mb-3">
+            <label>Observaciones (opcional)</label>
+            <textarea class="form-control" rows="2" maxlength="500" @bind="observaciones" @bind:event="oninput"></textarea>
+        </div>
+
+        <div class="modal-acciones">
+            <button type="button" class="btn btn-outline-secondary" @onclick="() => OnCerrar.InvokeAsync()" disabled="@guardando">Cancelar</button>
+            <button type="button" class="btn btn-primary" @onclick="Guardar" disabled="@guardando">Guardar aforo</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>Tanque al que se le registra el aforo (con su Producto cargado, si tiene).</summary>
+    [Parameter, EditorRequired]
+    public Tanque Tanque { get; set; } = null!;
+
+    /// <summary>El usuario canceló.</summary>
+    [Parameter]
+    public EventCallback OnCerrar { get; set; }
+
+    /// <summary>Se guardó el aforo; recibe el mensaje de éxito para mostrar.</summary>
+    [Parameter]
+    public EventCallback<string> OnRegistrado { get; set; }
+
+    private DateOnly hoy;
+    private DateOnly? fechaAforo;
+    private DateOnly? vigenciaHasta;
+    private string? numero;
+    private string? entidad;
+    private string? observaciones;
+    private IBrowserFile? archivo;
+    private string? archivoError;
+    private List<string> errores = new();
+    private bool guardando;
+
+    private string HoyIso => hoy.ToString("yyyy-MM-dd");
+
+    protected override void OnInitialized()
+    {
+        hoy = DateOnly.FromDateTime(DateTime.Today);
+        fechaAforo = hoy;
+    }
+
+    private void SeleccionarArchivo(InputFileChangeEventArgs e)
+    {
+        archivo = null;
+        archivoError = CertificadoService.ValidarSeleccion(e.File);
+        if (archivoError is null) archivo = e.File;
+    }
+
+    private static string FormatoTamano(long bytes) =>
+        bytes >= 1024 * 1024 ? $"{bytes / 1024d / 1024d:0.0} MB" : $"{Math.Max(1, bytes / 1024)} KB";
+
+    private async Task Guardar()
+    {
+        errores.Clear();
+
+        if (fechaAforo is null)
+            errores.Add("Indique la fecha del aforo.");
+        else if (fechaAforo.Value > hoy)
+            errores.Add("La fecha del aforo no puede ser futura.");
+
+        if (vigenciaHasta is null)
+            errores.Add("Indique hasta cuándo es válido el certificado.");
+        else if (fechaAforo is not null && vigenciaHasta.Value <= fechaAforo.Value)
+            errores.Add("La vigencia debe ser posterior a la fecha del aforo.");
+
+        var numeroLimpio = numero?.Trim();
+        if (string.IsNullOrWhiteSpace(numeroLimpio))
+            errores.Add("Indique el número del certificado de aforo.");
+        else if (numeroLimpio.Length > 100)
+            errores.Add("El número del certificado no puede superar los 100 caracteres.");
+
+        if ((entidad?.Trim().Length ?? 0) > 200)
+            errores.Add("La entidad no puede superar los 200 caracteres.");
+        if ((observaciones?.Length ?? 0) > 500)
+            errores.Add("Las observaciones no pueden superar los 500 caracteres.");
+
+        if (archivoError is not null)
+            errores.Add(archivoError);
+        else if (archivo is null)
+            errores.Add("Adjunte el certificado de aforo en PDF.");
+
+        if (errores.Count > 0) return;
+
+        guardando = true;
+        CertificadoGuardado? certificado = null;
+        var guardadoEnBase = false;
+        try
+        {
+            var existe = await DbContext.Tanques.AnyAsync(t => t.Id == Tanque.Id);
+            if (!existe)
+            {
+                errores.Add("El tanque ya no existe.");
+                return;
+            }
+
+            var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+            var usuarioId = auth.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            certificado = await Certificados.GuardarAsync(archivo!);
+
+            var aforo = new AforoTanque
+            {
+                TanqueId = Tanque.Id,
+                FechaAforo = fechaAforo!.Value,
+                VigenciaHasta = vigenciaHasta!.Value,
+                CertificadoNumero = numeroLimpio,
+                EntidadAforo = string.IsNullOrWhiteSpace(entidad) ? null : entidad.Trim(),
+                CertificadoArchivoNombre = certificado.Nombre,
+                CertificadoArchivoRuta = certificado.Ruta,
+                CertificadoArchivoTamano = certificado.Tamano,
+                CertificadoArchivoFecha = DateTime.UtcNow,
+                Observaciones = string.IsNullOrWhiteSpace(observaciones) ? null : observaciones.Trim(),
+                RegistradoPorId = usuarioId,
+                FechaRegistro = DateTime.UtcNow
+            };
+            DbContext.AforosTanque.Add(aforo);
+            await DbContext.SaveChangesAsync();
+            guardadoEnBase = true;
+
+            await Auditoria.RegistrarAsync(
+                "Aforo de tanque",
+                TipoAccionAuditoria.Crear,
+                Truncar($"Registró aforo del tanque '{Tanque.Numero}' del {aforo.FechaAforo:dd/MM/yyyy}, certificado {numeroLimpio}, vigente hasta {aforo.VigenciaHasta:dd/MM/yyyy}"));
+
+            await OnRegistrado.InvokeAsync($"Aforo del tanque {Tanque.Numero} registrado.");
+        }
+        catch (CertificadoInvalidoException ex)
+        {
+            errores.Add(ex.Message);
+        }
+        catch (DbUpdateException)
+        {
+            errores.Add("No se pudo guardar el aforo. Intente de nuevo.");
+        }
+        finally
+        {
+            // Si el PDF quedó en disco pero la base no llegó a guardarse, se borra.
+            if (certificado is not null && !guardadoEnBase)
+                Certificados.Eliminar(certificado.Ruta);
+            guardando = false;
+        }
+    }
+
+    private static string Truncar(string texto) => texto.Length <= 500 ? texto : texto[..497] + "...";
+}

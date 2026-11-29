@@ -1,0 +1,273 @@
+@page "/tanques/ficha/{Id:int}"
+@attribute [Authorize(Roles = Roles.Administrador)]
+@rendermode InteractiveServer
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using SiCoMet.Web.Data
+@inject ApplicationDbContext DbContext
+
+<PageTitle>SiCoMet - Ficha del tanque</PageTitle>
+
+<div class="page-container page-ancho">
+    <div class="page-header">
+        <div>
+            <a href="/tanques" class="back-link">← Volver a tanques</a>
+            <h1>Ficha del tanque@(tanque is null ? "" : $" {tanque.Numero}")</h1>
+        </div>
+        @if (tanque is not null)
+        {
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-primary" @onclick="() => registrandoAforo = true">Registrar aforo</button>
+                <a href="@($"/tanques/editar/{tanque.Id}")" class="btn btn-outline-secondary">Editar</a>
+            </div>
+        }
+    </div>
+
+    @if (cargando)
+    {
+        <p>Cargando...</p>
+    }
+    else if (tanque is null)
+    {
+        <div class="alert alert-danger">No se encontró el tanque solicitado.</div>
+    }
+    else
+    {
+        @if (mensaje is not null)
+        {
+            <div class="alert @(mensajeEsError ? "alert-danger" : "alert-success")">@mensaje</div>
+        }
+
+        <h2 class="ficha-titulo">Certificado de aforo</h2>
+        <div class="ficha-estado">
+            <span class="badge badge-@AforoTanqueHelper.Clase(estado)">@AforoTanqueHelper.Etiqueta(estado)</span>
+            <span class="ficha-estado-detalle">@DetalleEstado()</span>
+        </div>
+
+        <h2 class="ficha-titulo">Datos generales</h2>
+        <dl class="ficha-datos">
+            <div><dt>Número</dt><dd>@tanque.Numero</dd></div>
+            <div><dt>Producto</dt><dd>@(tanque.Producto?.Nombre ?? "—")</dd></div>
+            <div><dt>Tipo de techo</dt><dd>@(tanque.TipoTecho?.ToString() ?? "—")</dd></div>
+            <div><dt>Tipo de fondo</dt><dd>@NombreFondo(tanque.TipoFondo)</dd></div>
+            <div><dt>Diámetro nominal</dt><dd>@M(tanque.DiametroNominal)</dd></div>
+            <div><dt>Altura de referencia</dt><dd>@M(tanque.AlturaReferencia)</dd></div>
+            <div><dt>Altura operacional</dt><dd>@M(tanque.AlturaOperacional)</dd></div>
+            <div><dt>Altura de máximo llenado</dt><dd>@M(tanque.AlturaMaximoLlenado)</dd></div>
+            <div><dt>Altura de fondaje</dt><dd>@M(tanque.AlturaFondaje)</dd></div>
+            <div><dt>Altura de la platina de medición</dt><dd>@M(tanque.AlturaPlatinaMedicion)</dd></div>
+            <div><dt>Altura de la corona del cono del fondo</dt><dd>@M(tanque.AlturaCoronaConoFondo)</dd></div>
+            <div><dt>Altura total de la pared</dt><dd>@M(tanque.AlturaTotalPared)</dd></div>
+            <div><dt>Cantidad de rolos</dt><dd>@(tanque.CantidadRolos?.ToString() ?? "—")</dd></div>
+            <div><dt>Factor de volumen</dt><dd>@(tanque.FactorVolumen?.ToString("0.######") ?? "—")</dd></div>
+            @if (tanque.TipoTecho == TipoTecho.Flotante)
+            {
+                <div><dt>Masa del techo flotante</dt><dd>@(tanque.MasaTechoFlotante is null ? "—" : $"{tanque.MasaTechoFlotante:0.###} kg")</dd></div>
+            }
+        </dl>
+
+        <h2 class="ficha-titulo">Historial de aforos</h2>
+        @if (historial.Count == 0)
+        {
+            <p class="text-muted">Este tanque no tiene aforos registrados. Use «Registrar aforo» para cargar su certificado.</p>
+        }
+        else
+        {
+            <table class="tabla-usuarios">
+                <thead>
+                    <tr>
+                        <th>Fecha del aforo</th>
+                        <th>Vigente hasta</th>
+                        <th>Certificado</th>
+                        <th>Entidad</th>
+                        <th>Registrado por</th>
+                        <th>Observaciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in historial)
+                    {
+                        <tr>
+                            <td class="nowrap">@a.FechaAforo.ToString("dd/MM/yyyy")</td>
+                            <td class="nowrap">@(a.VigenciaHasta?.ToString("dd/MM/yyyy") ?? "—")</td>
+                            <td class="nowrap">
+                                <span>@(string.IsNullOrWhiteSpace(a.CertificadoNumero) ? "—" : a.CertificadoNumero)</span>
+                                @if (a.CertificadoArchivoRuta is not null)
+                                {
+                                    <a class="btn btn-sm btn-outline-secondary btn-icono" href="@($"/certificados/aforo/{a.Id}")" target="_blank" rel="noopener" data-enhance-nav="false" aria-label="Ver certificado" data-tooltip="Ver certificado"><Icono Nombre="pdf" /></a>
+                                }
+                                @{ var accionPdf = a.CertificadoArchivoRuta is null ? "Adjuntar certificado" : "Reemplazar certificado"; }
+                                <button type="button" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="@accionPdf" data-tooltip="@accionPdf" @onclick="() => aforoEditando = a">
+                                    <Icono Nombre="@(a.CertificadoArchivoRuta is null ? "adjuntar" : "reemplazar")" />
+                                </button>
+                            </td>
+                            <td>@(a.EntidadAforo ?? "—")</td>
+                            <td>@(a.RegistradoPor?.NombreCompleto ?? a.RegistradoPor?.Email ?? "—")</td>
+                            <td>@(a.Observaciones ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        <h2 class="ficha-titulo">Actividad</h2>
+        @if (actividad.Count == 0)
+        {
+            <p class="text-muted">No hay actividad registrada para este tanque.</p>
+        }
+        else
+        {
+            <table class="tabla-usuarios">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Usuario</th>
+                        <th>Acción</th>
+                        <th>Detalle</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in actividad)
+                    {
+                        <tr>
+                            <td class="nowrap">@r.FechaHora.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@r.NombreUsuario</td>
+                            <td><span class="badge badge-neutro">@r.Accion</span></td>
+                            <td>@r.Mensaje</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <p class="text-muted registro-contador">Se muestran las últimas @LimiteActividad acciones como máximo.</p>
+        }
+    }
+</div>
+
+@if (registrandoAforo && tanque is not null)
+{
+    <RegistrarAforoModal Tanque="tanque"
+                         OnCerrar="() => registrandoAforo = false"
+                         OnRegistrado="AlRegistrarAforo" />
+}
+
+@if (aforoEditando is not null && tanque is not null)
+{
+    <CertificadoAforoModal Aforo="aforoEditando"
+                           NumeroTanque="@tanque.Numero"
+                           OnCerrar="() => aforoEditando = null"
+                           OnGuardado="AlGuardarCertificado"
+                           OnConflicto="AlConflictoCertificado" />
+}
+
+@code {
+    private const int LimiteActividad = 50;
+
+    [Parameter]
+    public int Id { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Mensaje { get; set; }
+
+    private bool cargando = true;
+    private Tanque? tanque;
+    private List<AforoTanque> historial = new();
+    private AforoTanque? ultimo;
+    private EstadoAforo estado;
+    private DateOnly hoy;
+    private List<RegistroAuditoria> actividad = new();
+
+    private bool registrandoAforo;
+    private AforoTanque? aforoEditando;
+    private string? mensaje;
+    private bool mensajeEsError;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        mensaje ??= Mensaje;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        cargando = true;
+        hoy = DateOnly.FromDateTime(DateTime.Today);
+
+        tanque = await DbContext.Tanques
+            .AsNoTracking()
+            .Include(t => t.Producto)
+            .Include(t => t.Aforos).ThenInclude(a => a.RegistradoPor)
+            .FirstOrDefaultAsync(t => t.Id == Id);
+
+        if (tanque is null)
+        {
+            cargando = false;
+            return;
+        }
+
+        historial = tanque.Aforos
+            .OrderByDescending(a => a.FechaAforo)
+            .ThenByDescending(a => a.Id)
+            .ToList();
+        ultimo = AforoTanqueHelper.Ultimo(tanque.Aforos);
+        estado = AforoTanqueHelper.Calcular(ultimo, hoy);
+
+        // La auditoría identifica al tanque por su número entre comillas: 'TK-01'.
+        var marca = $"'{tanque.Numero}'";
+        actividad = await DbContext.RegistrosAuditoria
+            .AsNoTracking()
+            .Where(r => (r.Entidad == "Tanque" || r.Entidad == "Aforo de tanque") && r.Mensaje.Contains(marca))
+            .OrderByDescending(r => r.FechaHora)
+            .Take(LimiteActividad)
+            .ToListAsync();
+
+        cargando = false;
+    }
+
+    private async Task AlRegistrarAforo(string texto)
+    {
+        registrandoAforo = false;
+        await CargarAsync();
+        mensaje = texto;
+        mensajeEsError = false;
+    }
+
+    private async Task AlGuardarCertificado(string texto)
+    {
+        aforoEditando = null;
+        await CargarAsync();
+        mensaje = texto;
+        mensajeEsError = false;
+    }
+
+    private async Task AlConflictoCertificado(string texto)
+    {
+        aforoEditando = null;
+        await CargarAsync();
+        mensaje = texto;
+        mensajeEsError = true;
+    }
+
+    private string DetalleEstado()
+    {
+        if (ultimo is null)
+            return "No tiene aforos registrados.";
+        if (ultimo.VigenciaHasta is null)
+            return "El último aforo no tiene fecha de vigencia registrada.";
+
+        var dias = ultimo.VigenciaHasta.Value.DayNumber - hoy.DayNumber;
+        var numero = string.IsNullOrWhiteSpace(ultimo.CertificadoNumero) ? "" : $"Certificado {ultimo.CertificadoNumero}. ";
+        return dias < 0
+            ? $"{numero}Venció el {ultimo.VigenciaHasta:dd/MM/yyyy} (hace {-dias} {(dias == -1 ? "día" : "días")})."
+            : $"{numero}Vigente hasta el {ultimo.VigenciaHasta:dd/MM/yyyy} (faltan {dias} {(dias == 1 ? "día" : "días")}).";
+    }
+
+    private static string M(decimal? valor) => valor is null ? "—" : $"{valor:0.###} m";
+
+    private static string NombreFondo(TipoFondo? fondo) => fondo switch
+    {
+        TipoFondo.Plano => "Plano",
+        TipoFondo.CoronaArriba => "Corona arriba",
+        TipoFondo.CoronaAbajo => "Corona abajo",
+        _ => "—"
+    };
+}

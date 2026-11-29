@@ -108,6 +108,32 @@ app.MapGet("/certificados/{calibracionId:int}", async (
 .RequireAuthorization(politica => politica.RequireRole(
     Roles.Administrador, Roles.Directores, Roles.Tecnicos, Roles.Usuario));
 
+// Certificados de aforo de tanques (PDF): mismas reglas que los de calibración.
+app.MapGet("/certificados/aforo/{aforoId:int}", async (
+    int aforoId,
+    HttpContext contexto,
+    ApplicationDbContext db,
+    CertificadoService certificados) =>
+{
+    var datos = await db.AforosTanque
+        .AsNoTracking()
+        .Where(a => a.Id == aforoId)
+        .Select(a => new { a.CertificadoArchivoRuta, a.CertificadoArchivoNombre })
+        .FirstOrDefaultAsync();
+
+    if (datos?.CertificadoArchivoRuta is null) return Results.NotFound();
+
+    var completa = certificados.RutaCompleta(datos.CertificadoArchivoRuta);
+    if (completa is null || !File.Exists(completa)) return Results.NotFound();
+
+    var nombre = datos.CertificadoArchivoNombre ?? "certificado-aforo.pdf";
+    contexto.Response.Headers.ContentDisposition = $"inline; filename*=UTF-8''{Uri.EscapeDataString(nombre)}";
+    contexto.Response.Headers.XContentTypeOptions = "nosniff";
+    return Results.File(completa, "application/pdf", enableRangeProcessing: true);
+})
+.RequireAuthorization(politica => politica.RequireRole(
+    Roles.Administrador, Roles.Directores, Roles.Tecnicos, Roles.Usuario));
+
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

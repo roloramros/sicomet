@@ -36,16 +36,6 @@ public class TanqueInput
 
     public string? FactorVolumen { get; set; }
 
-    public string? FechaUltimaCalibracion { get; set; }
-
-    [MaxLength(100)]
-    public string? NumeroCertificadoAforo { get; set; }
-
-    [MaxLength(200)]
-    public string? EntidadAforo { get; set; }
-
-    public string? VigenciaCertificado { get; set; }
-
     public static TanqueInput Desde(Tanque t) => new()
     {
         Numero = t.Numero,
@@ -62,11 +52,7 @@ public class TanqueInput
         TipoFondo = t.TipoFondo?.ToString(),
         MasaTechoFlotante = Fmt(t.MasaTechoFlotante),
         CantidadRolos = t.CantidadRolos?.ToString(CultureInfo.InvariantCulture),
-        FactorVolumen = Fmt(t.FactorVolumen),
-        FechaUltimaCalibracion = t.FechaUltimaCalibracion?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        NumeroCertificadoAforo = t.NumeroCertificadoAforo,
-        EntidadAforo = t.EntidadAforo,
-        VigenciaCertificado = t.VigenciaCertificado?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+        FactorVolumen = Fmt(t.FactorVolumen)
     };
 
     /// <summary>
@@ -96,15 +82,6 @@ public class TanqueInput
             return null;
         }
 
-        DateOnly? Fecha(string? s, string nombre)
-        {
-            if (string.IsNullOrWhiteSpace(s)) return null;
-            if (DateOnly.TryParseExact(s.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var v))
-                return v;
-            malos.Add(nombre);
-            return null;
-        }
-
         var diametro = Dec(DiametroNominal, "Diámetro nominal");
         var aRef = Dec(AlturaReferencia, "Altura de referencia");
         var aOper = Dec(AlturaOperacional, "Altura operacional");
@@ -116,8 +93,6 @@ public class TanqueInput
         var factor = Dec(FactorVolumen, "Factor de volumen");
         var masa = Dec(MasaTechoFlotante, "Masa del techo flotante", 99999999);
         var rolos = Ent(CantidadRolos, "Cantidad de rolos", 100);
-        var fCal = Fecha(FechaUltimaCalibracion, "Fecha de última calibración");
-        var fVig = Fecha(VigenciaCertificado, "Vigencia del certificado");
 
         if (malos.Count > 0)
         {
@@ -146,10 +121,6 @@ public class TanqueInput
         t.MasaTechoFlotante = techo == global::SiCoMet.Web.Data.TipoTecho.Flotante ? masa : null;
         t.CantidadRolos = rolos;
         t.FactorVolumen = factor;
-        t.FechaUltimaCalibracion = fCal;
-        t.NumeroCertificadoAforo = string.IsNullOrWhiteSpace(NumeroCertificadoAforo) ? null : NumeroCertificadoAforo.Trim();
-        t.EntidadAforo = string.IsNullOrWhiteSpace(EntidadAforo) ? null : EntidadAforo.Trim();
-        t.VigenciaCertificado = fVig;
 
         error = null;
         return true;
