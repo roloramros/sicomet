@@ -256,21 +256,34 @@ namespace SiCoMet.Web.Migrations
                     b.Property<string>("CalibradorId")
                         .HasColumnType("text");
 
-                    b.Property<string>("CertificadoArchivoUrl")
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
+                    b.Property<DateTime?>("CertificadoArchivoFecha")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CertificadoArchivoNombre")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("CertificadoArchivoRuta")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<long?>("CertificadoArchivoTamano")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("CertificadoNumero")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
-                    b.Property<int>("EstadoTecnico")
+                    b.Property<int?>("EstadoTecnico")
                         .HasColumnType("integer");
 
-                    b.Property<DateOnly>("FechaCalibracion")
+                    b.Property<DateOnly?>("FechaCalibracion")
                         .HasColumnType("date");
 
-                    b.Property<DateOnly>("FechaProximaCalibracion")
+                    b.Property<DateOnly>("FechaEnvioTaller")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("FechaProximaCalibracion")
                         .HasColumnType("date");
 
                     b.Property<int>("InstrumentoId")
@@ -406,6 +419,9 @@ namespace SiCoMet.Web.Migrations
 
                     b.Property<int>("Accion")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Detalle")
+                        .HasColumnType("text");
 
                     b.Property<string>("Entidad")
                         .IsRequired()
