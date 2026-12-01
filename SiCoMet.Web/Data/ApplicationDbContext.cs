@@ -28,5 +28,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             .WithMany(t => t.Aforos)
             .HasForeignKey(a => a.TanqueId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Auditoría y Control de acceso se consultan paginados en la base, ordenados por fecha:
+        // sin estos índices PostgreSQL tendría que ordenar la tabla completa en cada página.
+        builder.Entity<RegistroAuditoria>().HasIndex(r => r.FechaHora);
+        builder.Entity<RegistroAcceso>().HasIndex(r => r.FechaHora);
     }
 }

@@ -464,6 +464,8 @@ namespace SiCoMet.Web.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("FechaHora");
+
                     b.ToTable("RegistrosAcceso");
                 });
 
@@ -503,6 +505,8 @@ namespace SiCoMet.Web.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("FechaHora");
 
                     b.ToTable("RegistrosAuditoria");
                 });

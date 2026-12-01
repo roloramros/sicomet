@@ -3,8 +3,10 @@
 @rendermode InteractiveServer
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.DependencyInjection
 @using SiCoMet.Web.Data
-@inject ApplicationDbContext DbContext
+@implements IDisposable
+@inject IServiceScopeFactory ScopeFactory
 
 <PageTitle>SiCoMet - Auditoría</PageTitle>
 
@@ -14,15 +16,15 @@
     <p class="page-subtitle">Registro de acciones realizadas en el sistema (crear, editar, eliminar).</p>
 
     <div class="filtros-form">
-        <input type="text" placeholder="Buscar por usuario o mensaje..." @bind="filtroTexto" @bind:event="oninput" @bind:after="ReiniciarPagina" class="form-control" />
-        <select @bind="filtroEntidad" @bind:after="ReiniciarPagina" class="form-control">
+        <input type="text" placeholder="Buscar por usuario o mensaje..." @bind="filtroTexto" @bind:event="oninput" @bind:after="AlCambiarTexto" class="form-control" />
+        <select @bind="filtroEntidad" @bind:after="AlCambiarFiltro" class="form-control">
             <option value="">Todas las entidades</option>
             @foreach (var entidad in entidadesDisponibles)
             {
                 <option value="@entidad">@entidad</option>
             }
         </select>
-        <select @bind="filtroAccion" @bind:after="ReiniciarPagina" class="form-control">
+        <select @bind="filtroAccion" @bind:after="AlCambiarFiltro" class="form-control">
             <option value="">Todas las acciones</option>
             <option value="Crear">Crear</option>
             <option value="Editar">Editar</option>
@@ -36,15 +38,7 @@
     }
     else
     {
-        var filtrados = registros
-            .Where(r => string.IsNullOrWhiteSpace(filtroTexto)
-                || r.NombreUsuario.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase)
-                || r.Mensaje.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase))
-            .Where(r => string.IsNullOrEmpty(filtroEntidad) || r.Entidad == filtroEntidad)
-            .Where(r => string.IsNullOrEmpty(filtroAccion) || r.Accion.ToString() == filtroAccion)
-            .ToList();
-
-        @if (filtrados.Count == 0)
+        @if (total == 0)
         {
             <p>No hay registros que coincidan con el filtro.</p>
         }
@@ -61,7 +55,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var r in filtrados.Paginar(pagina, tamanoPagina))
+                    @foreach (var r in registros)
                     {
                         var tieneDetalle = !string.IsNullOrWhiteSpace(r.Detalle);
                         var abierto = tieneDetalle && expandidos.Contains(r.Id);
@@ -123,17 +117,18 @@
                     }
                 </tbody>
             </table>
-            <Paginador Total="@filtrados.Count" TotalSinFiltro="@registros.Count" Unidad="registros" @bind-Pagina="pagina" @bind-TamanoPagina="tamanoPagina" />
-            <p class="text-muted registro-contador">Se consultan los últimos @LimiteRegistros registros.</p>
+            <Paginador Total="@total" TotalSinFiltro="@totalSinFiltro" Unidad="registros"
+                       @bind-Pagina="pagina" @bind-Pagina:after="AlCambiarPagina"
+                       @bind-TamanoPagina="tamanoPagina" @bind-TamanoPagina:after="AlCambiarPagina" />
         }
     }
 </div>
 
 @code {
-    private const int LimiteRegistros = 200;
-
     private List<RegistroAuditoria>? registros;
     private List<string> entidadesDisponibles = new();
+    private int total;
+    private int totalSinFiltro;
 
     private string filtroTexto = "";
     private string filtroEntidad = "";
@@ -141,7 +136,8 @@
     private int pagina = 1;
     private int tamanoPagina = Paginacion.TamanoPorDefecto;
 
-    private void ReiniciarPagina() => pagina = 1;
+    // Cancela la consulta anterior si llega otra (por ejemplo, mientras se escribe en el buscador).
+    private CancellationTokenSource? cancelacion;
 
     // Registros cuyo detalle de cambios está desplegado
     private readonly HashSet<int> expandidos = new();
@@ -156,16 +152,100 @@
 
     protected override async Task OnInitializedAsync()
     {
-        registros = await DbContext.RegistrosAuditoria
-            .OrderByDescending(r => r.FechaHora)
-            .Take(LimiteRegistros)
-            .ToListAsync();
+        await using (var scope = ScopeFactory.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            entidadesDisponibles = await db.RegistrosAuditoria
+                .Select(r => r.Entidad)
+                .Distinct()
+                .OrderBy(e => e)
+                .ToListAsync();
+        }
 
-        entidadesDisponibles = registros
-            .Select(r => r.Entidad)
-            .Distinct()
-            .OrderBy(e => e)
-            .ToList();
+        await CargarAsync();
+    }
+
+    // Al escribir se espera un momento para no consultar la base con cada tecla.
+    private Task AlCambiarTexto()
+    {
+        pagina = 1;
+        return CargarAsync(esperaMs: 300);
+    }
+
+    private Task AlCambiarFiltro()
+    {
+        pagina = 1;
+        return CargarAsync();
+    }
+
+    private Task AlCambiarPagina() => CargarAsync();
+
+    /// <summary>
+    /// Trae de la base solo la página pedida, con los filtros aplicados en la consulta.
+    /// Cada consulta usa su propio contexto: así dos consultas seguidas no chocan entre sí.
+    /// </summary>
+    private async Task CargarAsync(int esperaMs = 0)
+    {
+        cancelacion?.Cancel();
+        cancelacion?.Dispose();
+        cancelacion = new CancellationTokenSource();
+        var token = cancelacion.Token;
+
+        try
+        {
+            if (esperaMs > 0)
+                await Task.Delay(esperaMs, token);
+
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+            var consulta = db.RegistrosAuditoria.AsNoTracking();
+            var hayFiltros = false;
+
+            if (!string.IsNullOrWhiteSpace(filtroTexto))
+            {
+                var patron = Paginacion.PatronContiene(filtroTexto);
+                consulta = consulta.Where(r => EF.Functions.ILike(r.NombreUsuario, patron)
+                                            || EF.Functions.ILike(r.Mensaje, patron));
+                hayFiltros = true;
+            }
+            if (!string.IsNullOrEmpty(filtroEntidad))
+            {
+                consulta = consulta.Where(r => r.Entidad == filtroEntidad);
+                hayFiltros = true;
+            }
+            if (Enum.TryParse<TipoAccionAuditoria>(filtroAccion, out var accion))
+            {
+                consulta = consulta.Where(r => r.Accion == accion);
+                hayFiltros = true;
+            }
+
+            var cuenta = await consulta.CountAsync(token);
+            var cuentaSinFiltro = hayFiltros ? await db.RegistrosAuditoria.CountAsync(token) : cuenta;
+            var actual = Paginacion.Ajustar(pagina, cuenta, tamanoPagina);
+
+            var ordenada = consulta.OrderByDescending(r => r.FechaHora).ThenByDescending(r => r.Id);
+            var lista = tamanoPagina > 0
+                ? await ordenada.Skip((actual - 1) * tamanoPagina).Take(tamanoPagina).ToListAsync(token)
+                : await ordenada.ToListAsync(token);
+
+            if (token.IsCancellationRequested) return;
+
+            registros = lista;
+            total = cuenta;
+            totalSinFiltro = cuentaSinFiltro;
+            pagina = actual;
+        }
+        catch (OperationCanceledException)
+        {
+            // Llegó otra consulta más nueva: esta se descarta.
+        }
+    }
+
+    public void Dispose()
+    {
+        cancelacion?.Cancel();
+        cancelacion?.Dispose();
     }
 
     private static string ClaseBadgeAccion(TipoAccionAuditoria accion) => accion switch

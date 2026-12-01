@@ -17,6 +17,13 @@ public static class Paginacion
     public static int Ajustar(int pagina, int total, int tamano) =>
         Math.Clamp(pagina, 1, TotalPaginas(total, tamano));
 
+    /// <summary>
+    /// Patrón para buscar "contiene" con EF.Functions.ILike (PostgreSQL, sin distinguir mayúsculas).
+    /// Escapa los comodines % y _ para que se busquen como texto literal.
+    /// </summary>
+    public static string PatronContiene(string texto) =>
+        "%" + texto.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+
     public static List<T> Paginar<T>(this IReadOnlyList<T> filas, int pagina, int tamano)
     {
         if (tamano <= 0) return filas.ToList();

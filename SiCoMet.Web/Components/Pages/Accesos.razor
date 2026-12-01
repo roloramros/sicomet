@@ -3,8 +3,10 @@
 @rendermode InteractiveServer
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.DependencyInjection
 @using SiCoMet.Web.Data
-@inject ApplicationDbContext DbContext
+@implements IDisposable
+@inject IServiceScopeFactory ScopeFactory
 
 <PageTitle>SiCoMet - Control de acceso</PageTitle>
 
@@ -14,8 +16,8 @@
     <p class="page-subtitle">Historial de inicios de sesión al sistema.</p>
 
     <div class="filtros-form">
-        <input type="text" placeholder="Buscar por correo..." @bind="filtroEmail" @bind:event="oninput" @bind:after="ReiniciarPagina" class="form-control" />
-        <select @bind="filtroEstado" @bind:after="ReiniciarPagina" class="form-control">
+        <input type="text" placeholder="Buscar por correo..." @bind="filtroEmail" @bind:event="oninput" @bind:after="AlCambiarTexto" class="form-control" />
+        <select @bind="filtroEstado" @bind:after="AlCambiarFiltro" class="form-control">
             <option value="">Todos</option>
             <option value="exitoso">Exitosos</option>
             <option value="fallido">Fallidos</option>
@@ -28,12 +30,7 @@
     }
     else
     {
-        var filtrados = registros
-            .Where(r => string.IsNullOrWhiteSpace(filtroEmail) || r.Email.Contains(filtroEmail, StringComparison.OrdinalIgnoreCase))
-            .Where(r => filtroEstado == "" || (filtroEstado == "exitoso" && r.Exitoso) || (filtroEstado == "fallido" && !r.Exitoso))
-            .ToList();
-
-        @if (filtrados.Count == 0)
+        @if (total == 0)
         {
             <p>No hay registros que coincidan con el filtro.</p>
         }
@@ -50,7 +47,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var r in filtrados.Paginar(pagina, tamanoPagina))
+                    @foreach (var r in registros)
                     {
                         <tr>
                             <td>@r.Email</td>
@@ -71,28 +68,107 @@
                     }
                 </tbody>
             </table>
-            <Paginador Total="@filtrados.Count" TotalSinFiltro="@registros.Count" Unidad="registros" @bind-Pagina="pagina" @bind-TamanoPagina="tamanoPagina" />
-            <p class="text-muted registro-contador">Se consultan los últimos @LimiteRegistros registros.</p>
+            <Paginador Total="@total" TotalSinFiltro="@totalSinFiltro" Unidad="registros"
+                       @bind-Pagina="pagina" @bind-Pagina:after="AlCambiarPagina"
+                       @bind-TamanoPagina="tamanoPagina" @bind-TamanoPagina:after="AlCambiarPagina" />
         }
     }
 </div>
 
 @code {
-    private const int LimiteRegistros = 200;
-
     private List<RegistroAcceso>? registros;
+    private int total;
+    private int totalSinFiltro;
+
     private string filtroEmail = "";
     private string filtroEstado = "";
     private int pagina = 1;
     private int tamanoPagina = Paginacion.TamanoPorDefecto;
 
-    private void ReiniciarPagina() => pagina = 1;
+    // Cancela la consulta anterior si llega otra (por ejemplo, mientras se escribe en el buscador).
+    private CancellationTokenSource? cancelacion;
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    // Al escribir se espera un momento para no consultar la base con cada tecla.
+    private Task AlCambiarTexto()
     {
-        registros = await DbContext.RegistrosAcceso
-            .OrderByDescending(r => r.FechaHora)
-            .Take(LimiteRegistros)
-            .ToListAsync();
+        pagina = 1;
+        return CargarAsync(esperaMs: 300);
+    }
+
+    private Task AlCambiarFiltro()
+    {
+        pagina = 1;
+        return CargarAsync();
+    }
+
+    private Task AlCambiarPagina() => CargarAsync();
+
+    /// <summary>
+    /// Trae de la base solo la página pedida, con los filtros aplicados en la consulta.
+    /// Cada consulta usa su propio contexto: así dos consultas seguidas no chocan entre sí.
+    /// </summary>
+    private async Task CargarAsync(int esperaMs = 0)
+    {
+        cancelacion?.Cancel();
+        cancelacion?.Dispose();
+        cancelacion = new CancellationTokenSource();
+        var token = cancelacion.Token;
+
+        try
+        {
+            if (esperaMs > 0)
+                await Task.Delay(esperaMs, token);
+
+            await using var scope = ScopeFactory.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+            var consulta = db.RegistrosAcceso.AsNoTracking();
+            var hayFiltros = false;
+
+            if (!string.IsNullOrWhiteSpace(filtroEmail))
+            {
+                var patron = Paginacion.PatronContiene(filtroEmail);
+                consulta = consulta.Where(r => EF.Functions.ILike(r.Email, patron));
+                hayFiltros = true;
+            }
+            if (filtroEstado == "exitoso")
+            {
+                consulta = consulta.Where(r => r.Exitoso);
+                hayFiltros = true;
+            }
+            else if (filtroEstado == "fallido")
+            {
+                consulta = consulta.Where(r => !r.Exitoso);
+                hayFiltros = true;
+            }
+
+            var cuenta = await consulta.CountAsync(token);
+            var cuentaSinFiltro = hayFiltros ? await db.RegistrosAcceso.CountAsync(token) : cuenta;
+            var actual = Paginacion.Ajustar(pagina, cuenta, tamanoPagina);
+
+            var ordenada = consulta.OrderByDescending(r => r.FechaHora).ThenByDescending(r => r.Id);
+            var lista = tamanoPagina > 0
+                ? await ordenada.Skip((actual - 1) * tamanoPagina).Take(tamanoPagina).ToListAsync(token)
+                : await ordenada.ToListAsync(token);
+
+            if (token.IsCancellationRequested) return;
+
+            registros = lista;
+            total = cuenta;
+            totalSinFiltro = cuentaSinFiltro;
+            pagina = actual;
+        }
+        catch (OperationCanceledException)
+        {
+            // Llegó otra consulta más nueva: esta se descarta.
+        }
+    }
+
+    public void Dispose()
+    {
+        cancelacion?.Cancel();
+        cancelacion?.Dispose();
     }
 }
