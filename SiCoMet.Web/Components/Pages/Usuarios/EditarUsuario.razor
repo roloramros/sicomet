@@ -60,7 +60,7 @@
 
             <div class="form-group mb-3">
                 <label>Restablecer contraseña (opcional)</label>
-                <InputText type="password" @bind-Value="Input.NuevaPassword" class="form-control" placeholder="Dejar en blanco para no cambiarla" />
+                <InputText type="password" @bind-Value="Input.NuevaPassword" class="form-control" placeholder="Dejar en blanco para no cambiarla" autocomplete="new-password" />
                 <ValidationMessage For="() => Input.NuevaPassword" class="text-danger" />
             </div>
 
@@ -108,6 +108,14 @@
 
         if (usuario is null)
         {
+            return;
+        }
+
+        // La contraseña es opcional: vacía significa "no cambiarla". Si se escribe una,
+        // se valida aquí, antes de modificar nada (un [MinLength] rechazaba el campo vacío).
+        if (!string.IsNullOrWhiteSpace(Input.NuevaPassword) && Input.NuevaPassword.Length < 6)
+        {
+            errorMessage = "La nueva contraseña debe tener mínimo 6 caracteres.";
             return;
         }
 
@@ -190,7 +198,6 @@
 
         public bool Activo { get; set; } = true;
 
-        [MinLength(6, ErrorMessage = "Mínimo 6 caracteres.")]
         public string? NuevaPassword { get; set; }
     }
 }
