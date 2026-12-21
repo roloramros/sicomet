@@ -29,9 +29,9 @@
             <ValidationSummary class="text-danger" role="alert" />
 
             <div class="form-floating mb-3">
-                <InputText @bind-Value="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="usuario@sicomet.local" />
-                <label for="email" class="form-label">Correo electrónico</label>
-                <ValidationMessage For="() => Input.Email" class="text-danger" />
+                <InputText @bind-Value="Input.Usuario" class="form-control" autocomplete="username" aria-required="true" placeholder="Usuario" />
+                <label for="usuario" class="form-label">Usuario</label>
+                <ValidationMessage For="() => Input.Usuario" class="text-danger" />
             </div>
 
             <div class="form-floating mb-3">
@@ -75,7 +75,8 @@
 
     public async Task LoginUser()
     {
-        var result = await SignInManager.PasswordSignInAsync(Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: true);
+        var nombreUsuario = NombreUsuario.Normalizar(Input.Usuario);
+        var result = await SignInManager.PasswordSignInAsync(nombreUsuario, Input.Password, Input.RememberMe, lockoutOnFailure: true);
 
         var direccionIp = HttpContext.Connection.RemoteIpAddress?.ToString();
 
@@ -83,11 +84,11 @@
         {
             Logger.LogInformation("Usuario inició sesión.");
 
-            var usuario = await SignInManager.UserManager.FindByEmailAsync(Input.Email);
+            var usuario = await SignInManager.UserManager.FindByNameAsync(nombreUsuario);
             DbContext.RegistrosAcceso.Add(new RegistroAcceso
             {
                 UsuarioId = usuario?.Id,
-                Email = Input.Email,
+                Email = nombreUsuario,
                 Exitoso = true,
                 DireccionIP = direccionIp
             });
@@ -102,7 +103,7 @@
 
             DbContext.RegistrosAcceso.Add(new RegistroAcceso
             {
-                Email = Input.Email,
+                Email = nombreUsuario,
                 Exitoso = false,
                 DireccionIP = direccionIp,
                 Detalle = "Cuenta bloqueada por intentos fallidos"
@@ -111,11 +112,11 @@
         }
         else
         {
-            errorMessage = "Error: correo o contraseña incorrectos.";
+            errorMessage = "Error: usuario o contraseña incorrectos.";
 
             DbContext.RegistrosAcceso.Add(new RegistroAcceso
             {
-                Email = Input.Email,
+                Email = nombreUsuario,
                 Exitoso = false,
                 DireccionIP = direccionIp,
                 Detalle = "Credenciales incorrectas"
@@ -126,9 +127,9 @@
 
     private sealed class InputModel
     {
-        [Required(ErrorMessage = "El correo es obligatorio.")]
-        [EmailAddress]
-        public string Email { get; set; } = "";
+        [Required(ErrorMessage = "El usuario es obligatorio.")]
+        [MaxLength(256)]
+        public string Usuario { get; set; } = "";
 
         [Required(ErrorMessage = "La contraseña es obligatoria.")]
         [DataType(DataType.Password)]

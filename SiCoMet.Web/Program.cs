@@ -181,6 +181,25 @@ using (var scope = app.Services.CreateScope())
                 string.Join("; ", resultado.Errors.Select(e => e.Description)));
     }
 
+    // Migración única: los usuarios creados cuando se entraba con el correo tienen el correo
+    // como nombre de usuario. Se les asigna la parte anterior a la @ (en minúsculas) si es
+    // válida y está libre; si no, se deja como está y se puede cambiar desde /usuarios.
+    var usuariosConCorreo = userManager.Users.Where(u => u.UserName != null && u.UserName.Contains("@")).ToList();
+    foreach (var usuario in usuariosConCorreo)
+    {
+        var propuesto = NombreUsuario.Normalizar(usuario.UserName!.Split('@')[0]);
+        if (!NombreUsuario.EsValido(propuesto) || await userManager.FindByNameAsync(propuesto) is not null)
+        {
+            app.Logger.LogWarning("No se pudo asignar nombre de usuario automático a {Correo}; cámbielo en /usuarios.", usuario.UserName);
+            continue;
+        }
+
+        var resultado = await userManager.SetUserNameAsync(usuario, propuesto);
+        if (!resultado.Succeeded)
+            app.Logger.LogWarning("Error al asignar el usuario {Propuesto}: {Errores}", propuesto,
+                string.Join("; ", resultado.Errors.Select(e => e.Description)));
+    }
+
     foreach (var role in Roles.Todos)
     {
         if (!await roleManager.RoleExistsAsync(role))
@@ -197,7 +216,7 @@ using (var scope = app.Services.CreateScope())
     {
         adminUser = new ApplicationUser
         {
-            UserName = adminEmail,
+            UserName = "admin",
             Email = adminEmail,
             EmailConfirmed = true,
             NombreCompleto = "Administrador del Sistema"

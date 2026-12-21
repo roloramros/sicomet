@@ -16,7 +16,7 @@
     <p class="page-subtitle">Historial de inicios de sesión al sistema.</p>
 
     <div class="filtros-form">
-        <input type="text" placeholder="Buscar por correo..." @bind="filtroEmail" @bind:event="oninput" @bind:after="AlCambiarTexto" class="form-control" />
+        <input type="text" placeholder="Buscar por usuario..." @bind="filtroEmail" @bind:event="oninput" @bind:after="AlCambiarTexto" class="form-control" />
         <select @bind="filtroEstado" @bind:after="AlCambiarFiltro" class="form-control">
             <option value="">Todos</option>
             <option value="exitoso">Exitosos</option>
@@ -39,7 +39,7 @@
             <table class="tabla-usuarios">
                 <thead>
                     <tr>
-                        <th>Correo</th>
+                        <th>Usuario</th>
                         <th>Fecha y hora</th>
                         <th>Estado</th>
                         <th>Dirección IP</th>

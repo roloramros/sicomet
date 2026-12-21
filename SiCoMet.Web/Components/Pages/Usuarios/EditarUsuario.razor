@@ -36,6 +36,13 @@
             </div>
 
             <div class="form-group mb-3">
+                <label>Usuario (para iniciar sesión)</label>
+                <InputText @bind-Value="Input.Usuario" class="form-control" autocomplete="off" />
+                <ValidationMessage For="() => Input.Usuario" class="text-danger" />
+                <small class="form-text text-muted">Si lo cambia, la persona deberá entrar con el nuevo usuario.</small>
+            </div>
+
+            <div class="form-group mb-3">
                 <label>Correo electrónico</label>
                 <input type="text" value="@usuario.Email" class="form-control" disabled />
                 <small class="form-text text-muted">El correo no se puede cambiar por aquí.</small>
@@ -96,6 +103,7 @@
             Input = new InputModel
             {
                 NombreCompleto = usuario.NombreCompleto,
+                Usuario = usuario.UserName ?? "",
                 Rol = rolesActuales.FirstOrDefault() ?? Roles.Usuario,
                 Activo = usuario.LockoutEnd is null || usuario.LockoutEnd < DateTimeOffset.UtcNow
             };
@@ -124,7 +132,23 @@
         var rolAnterior = (await UserManager.GetRolesAsync(usuario)).FirstOrDefault() ?? Roles.Usuario;
         var activoAnterior = usuario.LockoutEnd is null || usuario.LockoutEnd < DateTimeOffset.UtcNow;
 
+        var nombreUsuarioAnterior = usuario.UserName ?? "";
+        var nombreUsuarioNuevo = NombreUsuario.Normalizar(Input.Usuario);
+        if (nombreUsuarioNuevo != nombreUsuarioAnterior)
+        {
+            var existente = await UserManager.FindByNameAsync(nombreUsuarioNuevo);
+            if (existente is not null && existente.Id != usuario.Id)
+            {
+                errorMessage = $"Ya existe un usuario '{nombreUsuarioNuevo}'. Elija otro.";
+                return;
+            }
+        }
+
         var cambios = new List<CambioAuditoria>();
+        if (nombreUsuarioNuevo != nombreUsuarioAnterior)
+        {
+            cambios.Add(new CambioAuditoria("Usuario", nombreUsuarioAnterior, nombreUsuarioNuevo));
+        }
         if (usuario.NombreCompleto != Input.NombreCompleto)
         {
             cambios.Add(new CambioAuditoria("Nombre completo", usuario.NombreCompleto, Input.NombreCompleto));
@@ -150,6 +174,16 @@
 
         usuario.NombreCompleto = Input.NombreCompleto;
         await UserManager.UpdateAsync(usuario);
+
+        if (nombreUsuarioNuevo != nombreUsuarioAnterior)
+        {
+            var resultadoNombre = await UserManager.SetUserNameAsync(usuario, nombreUsuarioNuevo);
+            if (!resultadoNombre.Succeeded)
+            {
+                errorMessage = string.Join(" ", resultadoNombre.Errors.Select(e => e.Description));
+                return;
+            }
+        }
 
         // Actualizar rol: quitar todos los actuales y asignar el nuevo seleccionado
         var rolesActuales = await UserManager.GetRolesAsync(usuario);
@@ -192,6 +226,10 @@
         [Required(ErrorMessage = "El nombre es obligatorio.")]
         [MaxLength(150)]
         public string NombreCompleto { get; set; } = "";
+
+        [Required(ErrorMessage = "El usuario es obligatorio.")]
+        [RegularExpression(NombreUsuario.Patron, ErrorMessage = NombreUsuario.Mensaje)]
+        public string Usuario { get; set; } = "";
 
         [Required]
         public string Rol { get; set; } = Roles.Usuario;

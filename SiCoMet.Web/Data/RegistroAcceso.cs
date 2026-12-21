@@ -6,7 +6,8 @@ public class RegistroAcceso
 {
     public int Id { get; set; }
 
-    // Se guarda el email como texto plano ademas del UsuarioId, para conservar el
+    // Se guarda como texto plano lo que se escribió para entrar (el nombre de usuario;
+    // en registros anteriores, el correo) ademas del UsuarioId, para conservar el
     // registro legible aunque el usuario sea eliminado en el futuro.
     public string? UsuarioId { get; set; }
 

@@ -30,6 +30,13 @@
         </div>
 
         <div class="form-group mb-3">
+            <label>Usuario (para iniciar sesión)</label>
+            <InputText @bind-Value="Input.Usuario" class="form-control" autocomplete="off" />
+            <ValidationMessage For="() => Input.Usuario" class="text-danger" />
+            <small class="form-text text-muted">Por ejemplo: jperez. Sin espacios ni acentos.</small>
+        </div>
+
+        <div class="form-group mb-3">
             <label>Correo electrónico</label>
             <InputText @bind-Value="Input.Email" class="form-control" />
             <ValidationMessage For="() => Input.Email" class="text-danger" />
@@ -37,7 +44,7 @@
 
         <div class="form-group mb-3">
             <label>Contraseña inicial</label>
-            <InputText type="password" @bind-Value="Input.Password" class="form-control" />
+            <InputText type="password" @bind-Value="Input.Password" class="form-control" autocomplete="new-password" />
             <ValidationMessage For="() => Input.Password" class="text-danger" />
             <small class="form-text text-muted">Mínimo 6 caracteres. El usuario podrá cambiarla luego.</small>
         </div>
@@ -68,9 +75,16 @@
     {
         errorMessage = null;
 
+        var nombreUsuario = NombreUsuario.Normalizar(Input.Usuario);
+        if (await UserManager.FindByNameAsync(nombreUsuario) is not null)
+        {
+            errorMessage = $"Ya existe un usuario '{nombreUsuario}'. Elija otro.";
+            return;
+        }
+
         var nuevoUsuario = new ApplicationUser
         {
-            UserName = Input.Email,
+            UserName = nombreUsuario,
             Email = Input.Email,
             EmailConfirmed = true,
             NombreCompleto = Input.NombreCompleto
@@ -82,7 +96,7 @@
         {
             await UserManager.AddToRoleAsync(nuevoUsuario, Input.Rol);
             await Auditoria.RegistrarAsync("Usuario", TipoAccionAuditoria.Crear,
-                $"Se creó el usuario '{Input.NombreCompleto}' ({Input.Email}) con rol {Input.Rol}.");
+                $"Se creó el usuario '{Input.NombreCompleto}' ({nombreUsuario}) con rol {Input.Rol}.");
             NavigationManager.NavigateTo("/usuarios?Mensaje=Usuario creado correctamente", forceLoad: true);
         }
         else
@@ -96,6 +110,10 @@
         [Required(ErrorMessage = "El nombre es obligatorio.")]
         [MaxLength(150)]
         public string NombreCompleto { get; set; } = "";
+
+        [Required(ErrorMessage = "El usuario es obligatorio.")]
+        [RegularExpression(NombreUsuario.Patron, ErrorMessage = NombreUsuario.Mensaje)]
+        public string Usuario { get; set; } = "";
 
         [Required(ErrorMessage = "El correo es obligatorio.")]
         [EmailAddress(ErrorMessage = "Correo inválido.")]
