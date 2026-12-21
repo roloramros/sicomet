@@ -5,7 +5,7 @@
 @using Microsoft.AspNetCore.Authorization
 @using SiCoMet.Web.Data
 @inject DashboardService ResumenService
-@inject AuthenticationStateProvider AuthStateProvider
+@inject PermisosService Permisos
 
 <PageTitle>SiCoMet - Inicio</PageTitle>
 
@@ -163,8 +163,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
-        esAdmin = auth.User.IsInRole(Roles.Calibrador);
+        esAdmin = await Permisos.TieneAsync(Politicas.VerModulos);
         await CargarAsync();
     }
 
@@ -200,7 +199,7 @@
     private static readonly string NotaVigente = $"con más de {CalibracionEstadoHelper.DiasAvisoVencimiento} días";
     private static readonly string NotaPorVencer = $"en {CalibracionEstadoHelper.DiasAvisoVencimiento} días o menos";
 
-    // El panel /calibraciones es solo para Calibrador: al resto se le muestra la tarjeta sin enlace.
+    // El panel /calibraciones lo ve quien cumple VerModulos: al resto se le muestra la tarjeta sin enlace.
     private RenderFragment Tarjeta(string titulo, int valor, string clase, string nota, string estado) => @<text>
         @if (esAdmin && estado != "")
         {

@@ -3,6 +3,7 @@
 @using SiCoMet.Web.Data
 @inject ApplicationDbContext DbContext
 @inject IAuditoriaService Auditoria
+@inject PermisosService Permisos
 @inject CertificadoService Certificados
 @inject AuthenticationStateProvider AuthStateProvider
 
@@ -124,6 +125,13 @@
     private async Task Guardar()
     {
         errores.Clear();
+
+        // Se vuelve a comprobar el permiso aquí: ocultar el botón no basta.
+        if (!await Permisos.TieneAsync(Politicas.RegistrarResultados))
+        {
+            errores.Add("No tiene permiso para realizar esta acción.");
+            return;
+        }
 
         if (fechaAforo is null)
             errores.Add("Indique la fecha del aforo.");

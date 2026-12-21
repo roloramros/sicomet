@@ -1,10 +1,11 @@
 ﻿@page "/tanques"
-@attribute [Authorize(Roles = Roles.Calibrador)]
+@attribute [Authorize(Policy = Politicas.VerModulos)]
 @rendermode InteractiveServer
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
 @using SiCoMet.Web.Data
 @inject ApplicationDbContext DbContext
+@inject PermisosService Permisos
 
 <PageTitle>SiCoMet - Tanques</PageTitle>
 
@@ -14,7 +15,10 @@
             <a href="/dashboard" class="back-link">← Volver al inicio</a>
             <h1>Tanques de almacenamiento</h1>
         </div>
-        <a href="/tanques/nuevo" class="btn btn-primary">+ Nuevo tanque</a>
+        @if (puedeGestionar)
+        {
+            <a href="/tanques/nuevo" class="btn btn-primary">+ Nuevo tanque</a>
+        }
     </div>
 
     @if (mensaje is not null)
@@ -86,9 +90,18 @@
                             <td class="nowrap"><span class="badge badge-@AforoTanqueHelper.Clase(f.Estado)">@AforoTanqueHelper.Etiqueta(f.Estado)</span></td>
                             <td class="nowrap">
                                 <a href="@($"/tanques/ficha/{t.Id}")" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Ver ficha" data-tooltip="Ver ficha"><Icono Nombre="ficha" /></a>
-                                <button type="button" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Registrar aforo" data-tooltip="Registrar aforo" @onclick="() => tanqueAforo = t"><Icono Nombre="resultado" /></button>
-                                <a href="@($"/tanques/editar/{t.Id}")" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Editar" data-tooltip="Editar"><Icono Nombre="editar" /></a>
-                                <a href="@($"/tanques/eliminar/{t.Id}")" class="btn btn-sm btn-outline-danger btn-icono" aria-label="Eliminar" data-tooltip="Eliminar"><Icono Nombre="eliminar" /></a>
+                                @if (puedeRegistrar)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Registrar aforo" data-tooltip="Registrar aforo" @onclick="() => tanqueAforo = t"><Icono Nombre="resultado" /></button>
+                                }
+                                @if (puedeGestionar)
+                                {
+                                    <a href="@($"/tanques/editar/{t.Id}")" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Editar" data-tooltip="Editar"><Icono Nombre="editar" /></a>
+                                }
+                                @if (puedeEliminar)
+                                {
+                                    <a href="@($"/tanques/eliminar/{t.Id}")" class="btn btn-sm btn-outline-danger btn-icono" aria-label="Eliminar" data-tooltip="Eliminar"><Icono Nombre="eliminar" /></a>
+                                }
                             </td>
                         </tr>
                     }
@@ -127,8 +140,16 @@
     [SupplyParameterFromQuery]
     private string? Mensaje { get; set; }
 
+    private bool puedeGestionar;
+    private bool puedeEliminar;
+    private bool puedeRegistrar;
+
     protected override async Task OnInitializedAsync()
     {
+        puedeGestionar = await Permisos.TieneAsync(Politicas.GestionarMaestros);
+        puedeEliminar = await Permisos.TieneAsync(Politicas.Eliminar);
+        puedeRegistrar = await Permisos.TieneAsync(Politicas.RegistrarResultados);
+
         mensaje = Mensaje;
         productos = await DbContext.Productos.OrderBy(p => p.Nombre).ToListAsync();
         await CargarAsync();

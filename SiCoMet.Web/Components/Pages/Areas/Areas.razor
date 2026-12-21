@@ -1,10 +1,11 @@
 ﻿@page "/areas"
-@attribute [Authorize(Roles = Roles.Calibrador)]
+@attribute [Authorize(Policy = Politicas.VerCatalogos)]
 @rendermode InteractiveServer
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
 @using SiCoMet.Web.Data
 @inject ApplicationDbContext DbContext
+@inject PermisosService Permisos
 
 <PageTitle>SiCoMet - Áreas</PageTitle>
 
@@ -14,7 +15,10 @@
             <a href="/dashboard" class="back-link">← Volver al inicio</a>
             <h1>Áreas</h1>
         </div>
-        <a href="/areas/nueva" class="btn btn-primary">+ Nueva área</a>
+        @if (puedeGestionar)
+        {
+            <a href="/areas/nueva" class="btn btn-primary">+ Nueva área</a>
+        }
     </div>
 
     @if (Mensaje is not null)
@@ -49,8 +53,14 @@
                         <td>@a.Descripcion</td>
                         <td>@a.Instrumentos.Count</td>
                         <td class="nowrap">
-                            <a href="@($"/areas/editar/{a.Id}")" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Editar" data-tooltip="Editar"><Icono Nombre="editar" /></a>
-                            <a href="@($"/areas/eliminar/{a.Id}")" class="btn btn-sm btn-outline-danger btn-icono" aria-label="Eliminar" data-tooltip="Eliminar"><Icono Nombre="eliminar" /></a>
+                            @if (puedeGestionar)
+                            {
+                                <a href="@($"/areas/editar/{a.Id}")" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Editar" data-tooltip="Editar"><Icono Nombre="editar" /></a>
+                            }
+                            @if (puedeEliminar)
+                            {
+                                <a href="@($"/areas/eliminar/{a.Id}")" class="btn btn-sm btn-outline-danger btn-icono" aria-label="Eliminar" data-tooltip="Eliminar"><Icono Nombre="eliminar" /></a>
+                            }
                         </td>
                     </tr>
                 }
@@ -68,8 +78,14 @@
     [SupplyParameterFromQuery]
     private string? Mensaje { get; set; }
 
+    private bool puedeGestionar;
+    private bool puedeEliminar;
+
     protected override async Task OnInitializedAsync()
     {
+        puedeGestionar = await Permisos.TieneAsync(Politicas.GestionarMaestros);
+        puedeEliminar = await Permisos.TieneAsync(Politicas.Eliminar);
+
         areas = await DbContext.Areas
             .Include(a => a.Instrumentos)
             .OrderBy(a => a.Nombre)

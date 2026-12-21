@@ -1,11 +1,12 @@
 @page "/instrumentos/ficha/{Id:int}"
-@attribute [Authorize(Roles = Roles.Calibrador)]
+@attribute [Authorize(Policy = Politicas.VerModulos)]
 @rendermode InteractiveServer
 @using System.Text.RegularExpressions
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
 @using SiCoMet.Web.Data
 @inject ApplicationDbContext DbContext
+@inject PermisosService Permisos
 
 <PageTitle>SiCoMet - Ficha del instrumento</PageTitle>
 
@@ -15,7 +16,7 @@
             <a href="/instrumentos" class="back-link">← Volver a instrumentos</a>
             <h1>Ficha del instrumento@(instrumento is null ? "" : $" {instrumento.Serie}")</h1>
         </div>
-        @if (instrumento is not null)
+        @if (instrumento is not null && puedeGestionar)
         {
             <a href="@($"/instrumentos/editar/{instrumento.Id}")" class="btn btn-outline-secondary">Editar</a>
         }
@@ -114,7 +115,7 @@
                                 {
                                     <span>—</span>
                                 }
-                                @if (c.FechaCalibracion is not null)
+                                @if (c.FechaCalibracion is not null && puedeCorregir)
                                 {
                                     var accionPdf = c.CertificadoArchivoRuta is null ? "Adjuntar certificado" : "Reemplazar certificado";
                                     <button type="button" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="@accionPdf" data-tooltip="@accionPdf" @onclick="() => certificadoEditando = c">
@@ -233,6 +234,15 @@
     private Calibracion? certificadoEditando;
     private string? mensaje;
     private bool mensajeEsError;
+
+    private bool puedeGestionar;
+    private bool puedeCorregir;
+
+    protected override async Task OnInitializedAsync()
+    {
+        puedeGestionar = await Permisos.TieneAsync(Politicas.GestionarMaestros);
+        puedeCorregir = await Permisos.TieneAsync(Politicas.CorregirRegistros);
+    }
 
     protected override async Task OnParametersSetAsync()
     {

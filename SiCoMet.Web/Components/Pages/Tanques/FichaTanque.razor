@@ -1,10 +1,11 @@
 @page "/tanques/ficha/{Id:int}"
-@attribute [Authorize(Roles = Roles.Calibrador)]
+@attribute [Authorize(Policy = Politicas.VerModulos)]
 @rendermode InteractiveServer
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
 @using SiCoMet.Web.Data
 @inject ApplicationDbContext DbContext
+@inject PermisosService Permisos
 
 <PageTitle>SiCoMet - Ficha del tanque</PageTitle>
 
@@ -17,8 +18,14 @@
         @if (tanque is not null)
         {
             <div class="d-flex gap-2">
-                <button type="button" class="btn btn-primary" @onclick="() => registrandoAforo = true">Registrar aforo</button>
-                <a href="@($"/tanques/editar/{tanque.Id}")" class="btn btn-outline-secondary">Editar</a>
+                @if (puedeRegistrar)
+                {
+                    <button type="button" class="btn btn-primary" @onclick="() => registrandoAforo = true">Registrar aforo</button>
+                }
+                @if (puedeGestionar)
+                {
+                    <a href="@($"/tanques/editar/{tanque.Id}")" class="btn btn-outline-secondary">Editar</a>
+                }
             </div>
         }
     </div>
@@ -96,10 +103,13 @@
                                 {
                                     <a class="btn btn-sm btn-outline-secondary btn-icono" href="@($"/certificados/aforo/{a.Id}")" target="_blank" rel="noopener" data-enhance-nav="false" aria-label="Ver certificado" data-tooltip="Ver certificado"><Icono Nombre="pdf" /></a>
                                 }
-                                @{ var accionPdf = a.CertificadoArchivoRuta is null ? "Adjuntar certificado" : "Reemplazar certificado"; }
-                                <button type="button" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="@accionPdf" data-tooltip="@accionPdf" @onclick="() => aforoEditando = a">
-                                    <Icono Nombre="@(a.CertificadoArchivoRuta is null ? "adjuntar" : "reemplazar")" />
-                                </button>
+                                @if (puedeCorregir)
+                                {
+                                    var accionPdf = a.CertificadoArchivoRuta is null ? "Adjuntar certificado" : "Reemplazar certificado";
+                                    <button type="button" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="@accionPdf" data-tooltip="@accionPdf" @onclick="() => aforoEditando = a">
+                                        <Icono Nombre="@(a.CertificadoArchivoRuta is null ? "adjuntar" : "reemplazar")" />
+                                    </button>
+                                }
                             </td>
                             <td>@(a.EntidadAforo ?? "—")</td>
                             <td>@(a.RegistradoPor?.NombreCompleto ?? a.RegistradoPor?.Email ?? "—")</td>
@@ -180,6 +190,17 @@
     private AforoTanque? aforoEditando;
     private string? mensaje;
     private bool mensajeEsError;
+
+    private bool puedeRegistrar;
+    private bool puedeGestionar;
+    private bool puedeCorregir;
+
+    protected override async Task OnInitializedAsync()
+    {
+        puedeRegistrar = await Permisos.TieneAsync(Politicas.RegistrarResultados);
+        puedeGestionar = await Permisos.TieneAsync(Politicas.GestionarMaestros);
+        puedeCorregir = await Permisos.TieneAsync(Politicas.CorregirRegistros);
+    }
 
     protected override async Task OnParametersSetAsync()
     {

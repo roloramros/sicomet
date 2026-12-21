@@ -1,5 +1,5 @@
 ﻿@page "/tanques/editar/{Id:int}"
-@attribute [Authorize(Roles = Roles.Calibrador)]
+@attribute [Authorize(Policy = Politicas.GestionarMaestros)]
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
 @using SiCoMet.Web.Data

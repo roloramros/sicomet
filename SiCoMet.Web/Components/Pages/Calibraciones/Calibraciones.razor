@@ -1,10 +1,11 @@
 @page "/calibraciones"
-@attribute [Authorize(Roles = Roles.Calibrador)]
+@attribute [Authorize(Policy = Politicas.VerModulos)]
 @rendermode InteractiveServer
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
 @using SiCoMet.Web.Data
 @inject ApplicationDbContext DbContext
+@inject PermisosService Permisos
 
 <PageTitle>SiCoMet - Panel de calibración</PageTitle>
 
@@ -66,7 +67,7 @@
             }
         </div>
 
-        @if (seleccion.Count > 0)
+        @if (puedeEnviar && seleccion.Count > 0)
         {
             <div class="barra-seleccion">
                 <span>@seleccion.Count @(seleccion.Count == 1 ? "seleccionado" : "seleccionados")</span>
@@ -101,9 +102,12 @@
                 <thead>
                     <tr>
                         <th>
-                            <input type="checkbox" aria-label="Seleccionar todos los visibles"
-                                   checked="@(seleccionables.Count > 0 && seleccionables.All(seleccion.Contains))"
-                                   @onchange="e => SeleccionarTodos(seleccionables, e)" />
+                            @if (puedeEnviar)
+                            {
+                                <input type="checkbox" aria-label="Seleccionar todos los visibles"
+                                       checked="@(seleccionables.Count > 0 && seleccionables.All(seleccion.Contains))"
+                                       @onchange="e => SeleccionarTodos(seleccionables, e)" />
+                            }
                         </th>
                         <th>Serie</th>
                         <th>Posición</th>
@@ -119,7 +123,7 @@
                     {
                         <tr>
                             <td>
-                                @if (f.Estado != EstadoCalibracion.EnTaller)
+                                @if (puedeEnviar && f.Estado != EstadoCalibracion.EnTaller)
                                 {
                                     <input type="checkbox" aria-label="@($"Seleccionar {f.Instrumento.Serie}")"
                                            checked="@seleccion.Contains(f.Instrumento.Id)"
@@ -141,7 +145,10 @@
                             <td class="nowrap">
                                 @if (f.Estado == EstadoCalibracion.EnTaller)
                                 {
-                                    <button type="button" class="btn btn-sm btn-primary btn-icono" aria-label="Registrar resultado" data-tooltip="Registrar resultado" @onclick="() => AbrirResultado(f)"><Icono Nombre="resultado" /></button>
+                                    if (puedeRegistrar)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-primary btn-icono" aria-label="Registrar resultado" data-tooltip="Registrar resultado" @onclick="() => AbrirResultado(f)"><Icono Nombre="resultado" /></button>
+                                    }
                                 }
                                 else
                                 {
@@ -149,7 +156,10 @@
                                     {
                                         <a class="btn btn-sm btn-outline-secondary btn-icono" href="@($"/certificados/{f.Ultima.Id}")" target="_blank" rel="noopener" data-enhance-nav="false" aria-label="Ver certificado" data-tooltip="Ver certificado"><Icono Nombre="pdf" /></a>
                                     }
-                                    <button type="button" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Enviar a calibración" data-tooltip="Enviar a calibración" @onclick="() => AbrirEnvioFila(f)"><Icono Nombre="enviar" /></button>
+                                    if (puedeEnviar)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Enviar a calibración" data-tooltip="Enviar a calibración" @onclick="() => AbrirEnvioFila(f)"><Icono Nombre="enviar" /></button>
+                                    }
                                 }
                             </td>
                         </tr>
@@ -216,8 +226,14 @@
     [Parameter, SupplyParameterFromQuery(Name = "estado")]
     public string? EstadoInicial { get; set; }
 
+    private bool puedeEnviar;
+    private bool puedeRegistrar;
+
     protected override async Task OnInitializedAsync()
     {
+        puedeEnviar = await Permisos.TieneAsync(Politicas.EnviarCalibracion);
+        puedeRegistrar = await Permisos.TieneAsync(Politicas.RegistrarResultados);
+
         // Permite llegar desde el inicio con el filtro ya aplicado (?estado=vencida, etc.).
         if (EstadoInicial is not null && Tarjetas.Any(t => t.Clave == EstadoInicial))
             filtroEstado = EstadoInicial;

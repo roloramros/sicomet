@@ -1,10 +1,11 @@
 ﻿@page "/instrumentos"
-@attribute [Authorize(Roles = Roles.Calibrador)]
+@attribute [Authorize(Policy = Politicas.VerModulos)]
 @rendermode InteractiveServer
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
 @using SiCoMet.Web.Data
 @inject ApplicationDbContext DbContext
+@inject PermisosService Permisos
 
 <PageTitle>SiCoMet - Instrumentos</PageTitle>
 
@@ -14,7 +15,10 @@
             <a href="/dashboard" class="back-link">← Volver al inicio</a>
             <h1>Instrumentos</h1>
         </div>
-        <a href="/instrumentos/nuevo" class="btn btn-primary">+ Nuevo instrumento</a>
+        @if (puedeGestionar)
+        {
+            <a href="/instrumentos/nuevo" class="btn btn-primary">+ Nuevo instrumento</a>
+        }
     </div>
 
     @if (Mensaje is not null)
@@ -95,8 +99,14 @@
                             </td>
                             <td class="nowrap">
                                 <a href="@($"/instrumentos/ficha/{i.Id}")" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Ver ficha" data-tooltip="Ver ficha"><Icono Nombre="ficha" /></a>
-                                <a href="@($"/instrumentos/editar/{i.Id}")" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Editar" data-tooltip="Editar"><Icono Nombre="editar" /></a>
-                                <a href="@($"/instrumentos/eliminar/{i.Id}")" class="btn btn-sm btn-outline-danger btn-icono" aria-label="Eliminar" data-tooltip="Eliminar"><Icono Nombre="eliminar" /></a>
+                                @if (puedeGestionar)
+                                {
+                                    <a href="@($"/instrumentos/editar/{i.Id}")" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Editar" data-tooltip="Editar"><Icono Nombre="editar" /></a>
+                                }
+                                @if (puedeEliminar)
+                                {
+                                    <a href="@($"/instrumentos/eliminar/{i.Id}")" class="btn btn-sm btn-outline-danger btn-icono" aria-label="Eliminar" data-tooltip="Eliminar"><Icono Nombre="eliminar" /></a>
+                                }
                             </td>
                         </tr>
                     }
@@ -123,8 +133,14 @@
     [SupplyParameterFromQuery]
     private string? Mensaje { get; set; }
 
+    private bool puedeGestionar;
+    private bool puedeEliminar;
+
     protected override async Task OnInitializedAsync()
     {
+        puedeGestionar = await Permisos.TieneAsync(Politicas.GestionarMaestros);
+        puedeEliminar = await Permisos.TieneAsync(Politicas.Eliminar);
+
         areas = await DbContext.Areas.OrderBy(a => a.Nombre).ToListAsync();
         tipos = await DbContext.TiposInstrumento.OrderBy(t => t.Nombre).ToListAsync();
 

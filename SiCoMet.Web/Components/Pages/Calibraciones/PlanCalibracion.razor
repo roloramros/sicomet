@@ -1,10 +1,11 @@
 @page "/plan-calibracion"
-@attribute [Authorize(Roles = Roles.Calibrador)]
+@attribute [Authorize(Policy = Politicas.VerModulos)]
 @rendermode InteractiveServer
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
 @using SiCoMet.Web.Data
 @inject ApplicationDbContext DbContext
+@inject PermisosService Permisos
 
 <PageTitle>SiCoMet - Plan de calibración</PageTitle>
 
@@ -166,9 +167,12 @@
                                                 {
                                                     if (i.EnTaller)
                                                     {
-                                                        <button type="button" class="btn btn-sm btn-primary btn-icono" aria-label="Registrar resultado" data-tooltip="Registrar resultado" @onclick="() => AbrirResultado(i)"><Icono Nombre="resultado" /></button>
+                                                        if (puedeRegistrar)
+                                                        {
+                                                            <button type="button" class="btn btn-sm btn-primary btn-icono" aria-label="Registrar resultado" data-tooltip="Registrar resultado" @onclick="() => AbrirResultado(i)"><Icono Nombre="resultado" /></button>
+                                                        }
                                                     }
-                                                    else
+                                                    else if (puedeEnviar)
                                                     {
                                                         <button type="button" class="btn btn-sm btn-outline-secondary btn-icono" aria-label="Enviar a calibración" data-tooltip="Enviar a calibración" @onclick="() => AbrirEnvio(i)"><Icono Nombre="enviar" /></button>
                                                     }
@@ -233,8 +237,14 @@
     [Parameter, SupplyParameterFromQuery(Name = "anio")]
     public int? AnioInicial { get; set; }
 
+    private bool puedeEnviar;
+    private bool puedeRegistrar;
+
     protected override async Task OnInitializedAsync()
     {
+        puedeEnviar = await Permisos.TieneAsync(Politicas.EnviarCalibracion);
+        puedeRegistrar = await Permisos.TieneAsync(Politicas.RegistrarResultados);
+
         var hoy = DateOnly.FromDateTime(DateTime.Today);
 
         areas = await DbContext.Areas.AsNoTracking().OrderBy(a => a.Nombre).ToListAsync();

@@ -2,6 +2,7 @@
 @using SiCoMet.Web.Data
 @inject ApplicationDbContext DbContext
 @inject IAuditoriaService Auditoria
+@inject PermisosService Permisos
 @inject CertificadoService Certificados
 
 @* Adjuntar o reemplazar el certificado (número y PDF) de una calibración que ya tiene
@@ -110,6 +111,13 @@
     private async Task Guardar()
     {
         errores.Clear();
+
+        // Se vuelve a comprobar el permiso aquí: ocultar el botón no basta.
+        if (!await Permisos.TieneAsync(Politicas.CorregirRegistros))
+        {
+            errores.Add("No tiene permiso para realizar esta acción.");
+            return;
+        }
 
         var numeroLimpio = numero?.Trim();
         if (string.IsNullOrWhiteSpace(numeroLimpio))

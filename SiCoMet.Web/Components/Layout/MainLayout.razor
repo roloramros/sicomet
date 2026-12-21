@@ -27,7 +27,7 @@
                         </div>
                     </div>
 
-                    <AuthorizeView Roles="@Roles.Calibrador">
+                    <AuthorizeView Policy="@Politicas.VerModulos">
                         <Authorized>
                             <div class="nav-section">
                                 <div class="nav-section-title">Calibración</div>
@@ -38,12 +38,14 @@
                                     <NavLink href="/plan-calibracion" class="nav-item">
                                         <span>Plan de calibración</span>
                                     </NavLink>
-                                    <NavLink href="/areas" class="nav-item">
-                                        <span>Áreas</span>
-                                    </NavLink>
-                                    <NavLink href="/tipos-instrumento" class="nav-item">
-                                        <span>Tipos de instrumento</span>
-                                    </NavLink>
+                                    <AuthorizeView Policy="@Politicas.VerCatalogos" Context="catalogosCalibracion">
+                                        <NavLink href="/areas" class="nav-item">
+                                            <span>Áreas</span>
+                                        </NavLink>
+                                        <NavLink href="/tipos-instrumento" class="nav-item">
+                                            <span>Tipos de instrumento</span>
+                                        </NavLink>
+                                    </AuthorizeView>
                                     <NavLink href="/instrumentos" class="nav-item">
                                         <span>Instrumentos</span>
                                     </NavLink>
@@ -56,18 +58,26 @@
                                     <NavLink href="/tanques" class="nav-item">
                                         <span>Tanques</span>
                                     </NavLink>
-                                    <NavLink href="/productos" class="nav-item">
-                                        <span>Productos</span>
-                                    </NavLink>
+                                    <AuthorizeView Policy="@Politicas.VerCatalogos" Context="catalogosTanques">
+                                        <NavLink href="/productos" class="nav-item">
+                                            <span>Productos</span>
+                                        </NavLink>
+                                    </AuthorizeView>
                                 </div>
                             </div>
+                        </Authorized>
+                    </AuthorizeView>
 
+                    <AuthorizeView Policy="@Politicas.VerAuditoria">
+                        <Authorized>
                             <div class="nav-section">
                                 <div class="nav-section-title">Administración</div>
                                 <div class="nav-items">
-                                    <NavLink href="/usuarios" class="nav-item">
-                                        <span>Usuarios</span>
-                                    </NavLink>
+                                    <AuthorizeView Policy="@Politicas.GestionarUsuarios" Context="gestionUsuarios">
+                                        <NavLink href="/usuarios" class="nav-item">
+                                            <span>Usuarios</span>
+                                        </NavLink>
+                                    </AuthorizeView>
                                     <NavLink href="/accesos" class="nav-item">
                                         <span>Control de acceso</span>
                                     </NavLink>

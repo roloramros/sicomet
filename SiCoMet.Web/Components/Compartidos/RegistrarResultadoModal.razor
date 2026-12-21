@@ -2,6 +2,7 @@
 @using SiCoMet.Web.Data
 @inject ApplicationDbContext DbContext
 @inject IAuditoriaService Auditoria
+@inject PermisosService Permisos
 @inject CertificadoService Certificados
 
 @* Formulario "Registrar resultado" de una calibración que está en el taller. Lo usan el
@@ -168,6 +169,13 @@
     private async Task ConfirmarResultado()
     {
         errores.Clear();
+
+        // Se vuelve a comprobar el permiso aquí: ocultar el botón no basta.
+        if (!await Permisos.TieneAsync(Politicas.RegistrarResultados))
+        {
+            errores.Add("No tiene permiso para realizar esta acción.");
+            return;
+        }
 
         var envio = CalibracionAbierta.FechaEnvioTaller;
 

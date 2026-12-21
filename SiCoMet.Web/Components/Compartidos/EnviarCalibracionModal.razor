@@ -2,6 +2,7 @@
 @using SiCoMet.Web.Data
 @inject ApplicationDbContext DbContext
 @inject IAuditoriaService Auditoria
+@inject PermisosService Permisos
 
 @* Formulario "Enviar a calibración" para uno o varios instrumentos. Lo usan el panel de
    calibración y el plan mensual. El componente solo existe mientras el modal está abierto:
@@ -82,6 +83,13 @@
     private async Task ConfirmarEnvio()
     {
         errores.Clear();
+
+        // Se vuelve a comprobar el permiso aquí: ocultar el botón no basta.
+        if (!await Permisos.TieneAsync(Politicas.EnviarCalibracion))
+        {
+            errores.Add("No tiene permiso para realizar esta acción.");
+            return;
+        }
 
         if (envioFecha is null)
             errores.Add("Indique la fecha de envío.");

@@ -1,5 +1,5 @@
 ﻿@page "/instrumentos/editar/{Id:int}"
-@attribute [Authorize(Roles = Roles.Calibrador)]
+@attribute [Authorize(Policy = Politicas.GestionarMaestros)]
 @using System.ComponentModel.DataAnnotations
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore

@@ -49,7 +49,8 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAuditoriaService, AuditoriaService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddSingleton<CertificadoService>();
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(Politicas.Registrar);
+builder.Services.AddScoped<PermisosService>();
 
 builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
 
@@ -105,8 +106,7 @@ app.MapGet("/certificados/{calibracionId:int}", async (
     contexto.Response.Headers.XContentTypeOptions = "nosniff";
     return Results.File(completa, "application/pdf", enableRangeProcessing: true);
 })
-.RequireAuthorization(politica => politica.RequireRole(
-    Roles.Calibrador, Roles.Directores, Roles.Tecnicos, Roles.Usuario));
+.RequireAuthorization(Politicas.VerModulos);
 
 // Certificados de aforo de tanques (PDF): mismas reglas que los de calibración.
 app.MapGet("/certificados/aforo/{aforoId:int}", async (
@@ -131,8 +131,7 @@ app.MapGet("/certificados/aforo/{aforoId:int}", async (
     contexto.Response.Headers.XContentTypeOptions = "nosniff";
     return Results.File(completa, "application/pdf", enableRangeProcessing: true);
 })
-.RequireAuthorization(politica => politica.RequireRole(
-    Roles.Calibrador, Roles.Directores, Roles.Tecnicos, Roles.Usuario));
+.RequireAuthorization(Politicas.VerModulos);
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
