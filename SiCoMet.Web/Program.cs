@@ -34,7 +34,7 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
         options.SignIn.RequireConfirmedAccount = true;
 
         // Bloqueo permanente tras intentos fallidos: no se desbloquea solo con el tiempo,
-        // requiere que un Administrador lo desbloquee y restablezca la contraseña desde /usuarios.
+        // requiere que un Calibrador lo desbloquee y restablezca la contraseña desde /usuarios.
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromDays(36500); // ~100 años
         options.Lockout.MaxFailedAccessAttempts = 5;
     })
@@ -106,7 +106,7 @@ app.MapGet("/certificados/{calibracionId:int}", async (
     return Results.File(completa, "application/pdf", enableRangeProcessing: true);
 })
 .RequireAuthorization(politica => politica.RequireRole(
-    Roles.Administrador, Roles.Directores, Roles.Tecnicos, Roles.Usuario));
+    Roles.Calibrador, Roles.Directores, Roles.Tecnicos, Roles.Usuario));
 
 // Certificados de aforo de tanques (PDF): mismas reglas que los de calibración.
 app.MapGet("/certificados/aforo/{aforoId:int}", async (
@@ -132,7 +132,7 @@ app.MapGet("/certificados/aforo/{aforoId:int}", async (
     return Results.File(completa, "application/pdf", enableRangeProcessing: true);
 })
 .RequireAuthorization(politica => politica.RequireRole(
-    Roles.Administrador, Roles.Directores, Roles.Tecnicos, Roles.Usuario));
+    Roles.Calibrador, Roles.Directores, Roles.Tecnicos, Roles.Usuario));
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
@@ -145,6 +145,42 @@ using (var scope = app.Services.CreateScope())
 {
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    var dbSeed = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+    // Migración única: el rol "Administrador" pasa a llamarse "Calibrador".
+    // Antes existía otro rol "Calibrador" (sin uso) que se elimina primero; si tuviera
+    // usuarios, pasan a "Usuario". Se renombra conservando el Id, así los usuarios
+    // asignados mantienen el rol. Si ya no existe "Administrador", no hace nada.
+    const string RolAdministradorAnterior = "Administrador";
+    var rolAdministrador = await roleManager.FindByNameAsync(RolAdministradorAnterior);
+    if (rolAdministrador != null)
+    {
+        await using var transaccion = await dbSeed.Database.BeginTransactionAsync();
+
+        var rolCalibradorAnterior = await roleManager.FindByNameAsync(Roles.Calibrador);
+        if (rolCalibradorAnterior != null)
+        {
+            foreach (var usuario in await userManager.GetUsersInRoleAsync(Roles.Calibrador))
+            {
+                Exigir(await userManager.RemoveFromRoleAsync(usuario, Roles.Calibrador));
+                if (!await userManager.IsInRoleAsync(usuario, Roles.Usuario))
+                    Exigir(await userManager.AddToRoleAsync(usuario, Roles.Usuario));
+            }
+            Exigir(await roleManager.DeleteAsync(rolCalibradorAnterior));
+        }
+
+        Exigir(await roleManager.SetRoleNameAsync(rolAdministrador, Roles.Calibrador));
+        Exigir(await roleManager.UpdateAsync(rolAdministrador));
+
+        await transaccion.CommitAsync();
+    }
+
+    static void Exigir(IdentityResult resultado)
+    {
+        if (!resultado.Succeeded)
+            throw new InvalidOperationException("Migración de roles fallida: " +
+                string.Join("; ", resultado.Errors.Select(e => e.Description)));
+    }
 
     foreach (var role in Roles.Todos)
     {
@@ -171,7 +207,7 @@ using (var scope = app.Services.CreateScope())
         var result = await userManager.CreateAsync(adminUser, adminPassword);
         if (result.Succeeded)
         {
-            await userManager.AddToRoleAsync(adminUser, Roles.Administrador);
+            await userManager.AddToRoleAsync(adminUser, Roles.Calibrador);
         }
     }
 }
